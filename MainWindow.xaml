@@ -419,7 +419,7 @@
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="Username" Width="134" SortMemberPath="AccountName">
+                                        <DataGridTemplateColumn Header="Username" Width="*" MinWidth="115" SortMemberPath="AccountName">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -433,11 +433,11 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="66"/>
-                                        <DataGridTextColumn Header="Alias" Binding="{Binding Alias}" Width="68"/>
+                                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="64"/>
+                                        <DataGridTextColumn Header="Alias" Binding="{Binding Alias}" Width="64"/>
                                         <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="48"/>
-                                        <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="58"/>
-                                        <DataGridTemplateColumn Header="Status" Width="88" SortMemberPath="StatusDisplay">
+                                        <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="56"/>
+                                        <DataGridTemplateColumn Header="Status" Width="86" SortMemberPath="StatusDisplay">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <Border Style="{StaticResource StatusPillBorderStyle}">
@@ -446,7 +446,7 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Executor (Click)" Width="106">
+                                        <DataGridTemplateColumn Header="Executor (Click)" Width="104">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <Button Content="{Binding ExecutorBadge}" Style="{StaticResource ExecutorBadgeBtnStyle}"
@@ -464,7 +464,7 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Quick" Width="150">
+                                        <DataGridTemplateColumn Header="Quick" Width="172">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
@@ -703,7 +703,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="Actions" Width="245">
+                                    <DataGridTemplateColumn Header="Actions" Width="256">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal">
