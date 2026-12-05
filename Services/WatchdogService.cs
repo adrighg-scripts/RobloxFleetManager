@@ -256,9 +256,10 @@ public sealed class WatchdogService : IDisposable
                 if (inst.Status == InstanceRunStatus.Joining && inst.JoinStartedUtc.HasValue)
                 {
                     double joinSec = (now - inst.JoinStartedUtc.Value).TotalSeconds;
-                    if (joinSec > _configStore.Config.JoinTimeoutSeconds + 30)
+                    // Only treat as stuck if the game window never even appeared (when log wasn't matched)
+                    if (joinSec > _configStore.Config.JoinTimeoutSeconds + 30 &&
+                        (inst.Hwnd == 0 || !string.IsNullOrEmpty(inst.LogFilePath)))
                     {
-                        // Check if log saw game connection; if not, stuck joining/home
                         await _manager.RestartInstanceAsync(inst.AccountId, "[Clean Watchdog] Join / Home timeout");
                         continue;
                     }
@@ -275,16 +276,32 @@ public sealed class WatchdogService : IDisposable
         {
             try
             {
-                string pidToken = $"_{inst.Pid}_";
-                var match = Directory.GetFiles(RobloxLogsDir, $"*{pidToken}*.log")
+                string uidToken = inst.UserId > 0 ? $"rbxuid={inst.UserId}" : string.Empty;
+                DateTime minTime = (inst.StartedAtUtc ?? DateTime.UtcNow).AddSeconds(-10);
+                var candidates = Directory.GetFiles(RobloxLogsDir, "*Player*.log")
+                    .Where(f => !f.Contains("CrashHandler", StringComparison.OrdinalIgnoreCase))
                     .Select(f => new FileInfo(f))
+                    .Where(f => f.LastWriteTimeUtc >= minTime)
                     .OrderByDescending(f => f.LastWriteTimeUtc)
-                    .FirstOrDefault();
+                    .Take(12);
 
-                if (match != null)
+                foreach (var fi in candidates)
                 {
-                    inst.LogFilePath = match.FullName;
-                    inst.LogReadOffset = 0;
+                    try
+                    {
+                        using var lfs = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                        using var lsr = new StreamReader(lfs, Encoding.UTF8);
+                        char[] buf = new char[8192];
+                        int read = lsr.Read(buf, 0, buf.Length);
+                        string head = new string(buf, 0, read);
+                        if (!string.IsNullOrEmpty(uidToken) && head.Contains(uidToken, StringComparison.OrdinalIgnoreCase))
+                        {
+                            inst.LogFilePath = fi.FullName;
+                            inst.LogReadOffset = 0;
+                            break;
+                        }
+                    }
+                    catch { }
                 }
             }
             catch { return null; }
@@ -303,6 +320,7 @@ public sealed class WatchdogService : IDisposable
             inst.LogReadOffset = fs.Position;
 
             if (chunk.Contains("Connection accepted from", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("! Joining game", StringComparison.OrdinalIgnoreCase) ||
                 chunk.Contains("Sending join request", StringComparison.OrdinalIgnoreCase))
             {
                 inst.Status = InstanceRunStatus.InGame;

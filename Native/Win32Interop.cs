@@ -349,6 +349,13 @@ public static class Win32Interop
         return sb.ToString();
     }
 
+    public static string GetWindowClassName(nint hwnd)
+    {
+        var sb = new StringBuilder(64);
+        _ = GetClassName(hwnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
     public static nint FindMainRobloxWindow(int pid)
     {
         nint best = 0;
@@ -356,11 +363,11 @@ public static class Win32Interop
         {
             _ = GetWindowThreadProcessId(hwnd, out uint wPid);
             if ((int)wPid != pid) return true;
+            if (!IsWindowVisible(hwnd)) return true;
             var sbClass = new StringBuilder(64);
             _ = GetClassName(hwnd, sbClass, sbClass.Capacity);
             string cls = sbClass.ToString();
-            string title = GetWindowTitle(hwnd);
-            if (cls == "WINDOWSCLIENT" || title.Contains("Roblox", StringComparison.OrdinalIgnoreCase))
+            if (cls == "WINDOWSCLIENT")
             {
                 best = hwnd;
                 return false;

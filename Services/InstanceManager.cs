@@ -850,7 +850,8 @@ public sealed class InstanceManager : IDisposable
                                 : $"00:{up.Minutes:D2}:{up.Seconds:D2}";
                         }
 
-                        if (inst.Hwnd == 0)
+                        if (inst.Hwnd == 0 || !Win32Interop.IsWindow(inst.Hwnd) ||
+                            Win32Interop.GetWindowClassName(inst.Hwnd) != "WINDOWSCLIENT")
                         {
                             nint hwnd = Win32Interop.FindMainRobloxWindow(inst.Pid);
                             if (hwnd != 0)
@@ -865,6 +866,12 @@ public sealed class InstanceManager : IDisposable
                                     WindowCaptured?.Invoke(inst);
                                 });
                             }
+                        }
+                        else if (!inst.IsNormalWindow && FocusedAccountId != inst.AccountId)
+                        {
+                            // Self-heal if Roblox recreated or moved a managed background window back on-screen
+                            if (Win32Interop.GetWindowRect(inst.Hwnd, out var wr) && wr.Left > -4000)
+                                RunOnUi(() => ParkBehindApp(inst.Hwnd));
                         }
 
                         if (uptimeSec >= 45 && inst.Status == InstanceRunStatus.InGame && !inst.IsFocused && !inst.IsNormalWindow &&
