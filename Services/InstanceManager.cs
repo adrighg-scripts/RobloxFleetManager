@@ -62,6 +62,7 @@ public sealed class InstanceManager : IDisposable
     private readonly RobloxAuthService _auth;
     private readonly List<nint> _mutexHandles = new();
     private readonly SemaphoreSlim _launchGate = new(1, 1);
+    private readonly object _versionCopyLock = new();
     private readonly ConcurrentDictionary<string, ConcurrentQueue<ScriptExecutionItem>> _scriptQueues = new();
     private readonly ConcurrentDictionary<string, (long placeId, string jobId)> _pendingRejoins = new();
     private DateTime _lastLaunchUtc = DateTime.MinValue;
@@ -309,7 +310,7 @@ public sealed class InstanceManager : IDisposable
             ? acc.PinnedVersion
             : _configStore.Config.GlobalRobloxVersion;
 
-        string? exePath = _weao.ResolveVersionExePath(desiredVersion);
+        string? exePath = _weao.ResolveVersionExePath(desiredVersion, preferExecutorTarget: !acc.IsCleanIsolated);
         if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
         {
             inst.Status = InstanceRunStatus.Error;
@@ -317,6 +318,10 @@ public sealed class InstanceManager : IDisposable
             AddWatchdogLog($"{inst.AccountName}: Missing executable for version '{desiredVersion}'.");
             return false;
         }
+
+        // Mirror external Roblox version dirs into Fleet's cache WITHOUT RobloxPlayerInstaller.exe
+        // so Roblox's UpdateController cannot force-update, overwrite, or crash running builds
+        exePath = PrepareUpdaterFreeVersionExe(exePath);
 
         string resolvedVersion = Path.GetFileName(Path.GetDirectoryName(exePath)!) ?? "unknown";
         inst.RobloxVersion = resolvedVersion;
@@ -359,9 +364,6 @@ public sealed class InstanceManager : IDisposable
 
             bool launchNormal = IsAccountAlwaysNormal(acc);
             inst.IsNormalWindow = launchNormal;
-
-            // Write lightweight FFlags if Clean managed account so it still saves resources without Executor injection
-            EnsureClientSettingsForBuild(Path.GetDirectoryName(exePath)!, acc.IsCleanIsolated, launchNormal);
 
             string launcherUrl = RobloxAuthService.BuildPlaceLauncherUrl(placeId, acc.PrivateServerUrl, jobId, followUserId);
             string args = $"--app -t {ticket} -j \"{launcherUrl}\" --rloc en_us --gloc en_us";
@@ -418,28 +420,59 @@ public sealed class InstanceManager : IDisposable
         }
     }
 
-    private void EnsureClientSettingsForBuild(string versionDir, bool isClean, bool isNormal)
+    private string PrepareUpdaterFreeVersionExe(string sourceExePath)
     {
-        if (!isClean || isNormal) return;
-        try
+        lock (_versionCopyLock)
         {
-            string csDir = Path.Combine(versionDir, "ClientSettings");
-            Directory.CreateDirectory(csDir);
-            string fflagsPath = Path.Combine(csDir, "ClientAppSettings.json");
-            if (!File.Exists(fflagsPath))
+            try
             {
-                int fps = Math.Clamp(_configStore.Config.BackgroundFpsCap, 5, 60);
-                string json = $$"""
+                string? srcDir = Path.GetDirectoryName(sourceExePath);
+                if (string.IsNullOrWhiteSpace(srcDir)) return sourceExePath;
+
+                string hash = Path.GetFileName(srcDir);
+                string cacheDir = Path.Combine(ConfigStore.VersionsCacheDir, hash);
+                string cacheExe = Path.Combine(cacheDir, "RobloxPlayerBeta.exe");
+
+                if (!srcDir.Equals(cacheDir, StringComparison.OrdinalIgnoreCase) && !File.Exists(cacheExe))
                 {
-                  "DFIntTaskSchedulerTargetFps": {{fps}},
-                  "FFlagDebugDisableTelemetryV2Counter": true,
-                  "FFlagDisablePostFx": true
+                    string tempDir = cacheDir + "_copying";
+                    if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+                    CopyDirectoryWithoutInstaller(srcDir, tempDir);
+                    if (Directory.Exists(cacheDir)) Directory.Delete(cacheDir, true);
+                    Directory.Move(tempDir, cacheDir);
                 }
-                """;
-                File.WriteAllText(fflagsPath, json);
+
+                // Ensure updater & denied local ClientSettings never exist inside Fleet's isolated version folder
+                string strayInstaller = Path.Combine(cacheDir, "RobloxPlayerInstaller.exe");
+                if (File.Exists(strayInstaller))
+                    try { File.Delete(strayInstaller); } catch { }
+
+                if (File.Exists(cacheExe))
+                    return cacheExe;
             }
+            catch { }
         }
-        catch { }
+        return sourceExePath;
+    }
+
+    private static void CopyDirectoryWithoutInstaller(string sourceDir, string targetDir)
+    {
+        Directory.CreateDirectory(targetDir);
+        foreach (string file in Directory.GetFiles(sourceDir))
+        {
+            string name = Path.GetFileName(file);
+            if (name.Equals("RobloxPlayerInstaller.exe", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("RobloxPlayerLauncher.exe", StringComparison.OrdinalIgnoreCase))
+                continue;
+            File.Copy(file, Path.Combine(targetDir, name), overwrite: true);
+        }
+        foreach (string subDir in Directory.GetDirectories(sourceDir))
+        {
+            string name = Path.GetFileName(subDir);
+            if (name.Equals("ClientSettings", StringComparison.OrdinalIgnoreCase))
+                continue;
+            CopyDirectoryWithoutInstaller(subDir, Path.Combine(targetDir, name));
+        }
     }
 
     private async Task CaptureAndEmbedWindowAsync(InstanceState inst, int pid, CancellationToken ct)

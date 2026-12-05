@@ -171,15 +171,17 @@ public sealed class WeaoRddService
     public Dictionary<string, string> DiscoverInstalledVersions()
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        string[] roots =
+        var roots = new List<string>
         {
             ConfigStore.VersionsCacheDir,
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "Versions"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Roblox", "Versions"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Roblox", "Versions"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bloxstrap", "Versions"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Fishstrap", "Versions")
         };
 
-        foreach (string root in roots)
+        foreach (string root in roots.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!Directory.Exists(root)) continue;
             foreach (string dir in Directory.GetDirectories(root, "version-*"))
@@ -261,16 +263,21 @@ public sealed class WeaoRddService
             .ToList();
     }
 
-    public string? ResolveVersionExePath(string? preferredHash)
+    public string? ResolveVersionExePath(string? preferredHash, bool preferExecutorTarget = false)
     {
         var installed = DiscoverInstalledVersions();
         if (!string.IsNullOrWhiteSpace(preferredHash) && installed.TryGetValue(preferredHash.Trim(), out string? dir))
             return Path.Combine(dir, "RobloxPlayerBeta.exe");
 
+        if (preferExecutorTarget && ExecutorStatus != null && !string.IsNullOrWhiteSpace(ExecutorStatus.RequiredRobloxVersion) &&
+            installed.TryGetValue(ExecutorStatus.RequiredRobloxVersion, out string? execTargetDir))
+            return Path.Combine(execTargetDir, "RobloxPlayerBeta.exe");
+
         if (CurrentVersion != null && installed.TryGetValue(CurrentVersion.VersionHash, out string? curDir))
             return Path.Combine(curDir, "RobloxPlayerBeta.exe");
 
-        if (ExecutorStatus != null && installed.TryGetValue(ExecutorStatus.RequiredRobloxVersion, out string? expDir))
+        if (ExecutorStatus != null && !string.IsNullOrWhiteSpace(ExecutorStatus.RequiredRobloxVersion) &&
+            installed.TryGetValue(ExecutorStatus.RequiredRobloxVersion, out string? expDir))
             return Path.Combine(expDir, "RobloxPlayerBeta.exe");
 
         return installed.Values.Select(d => Path.Combine(d, "RobloxPlayerBeta.exe")).FirstOrDefault(File.Exists);
