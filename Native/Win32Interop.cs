@@ -446,6 +446,138 @@ public static class Win32Interop
         return hMutex != 0;
     }
 
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+    private class MMDeviceEnumeratorCom { }
+
+    [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceEnumerator
+    {
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, uint stateMask, out IMMDeviceCollection devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
+    }
+
+    [Guid("0BD7A1BE-7A1A-44DB-8397-CC539238725E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int Item(uint index, out IMMDevice device);
+    }
+
+    [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDevice
+    {
+        [PreserveSig] int Activate(ref Guid iid, uint clsCtx, nint activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+    }
+
+    [Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionManager2
+    {
+        [PreserveSig] int GetAudioSessionControl(nint audioSessionGuid, uint streamFlags, out nint sessionControl);
+        [PreserveSig] int GetSimpleAudioVolume(nint audioSessionGuid, uint streamFlags, out nint audioVolume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessionEnum);
+    }
+
+    [Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionEnumerator
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetSession(int index, out IAudioSessionControl2 session);
+    }
+
+    [Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionControl2
+    {
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string value, ref Guid eventContext);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string path);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string value, ref Guid eventContext);
+        [PreserveSig] int GetGroupingParam(out Guid groupingId);
+        [PreserveSig] int SetGroupingParam(ref Guid groupingId, ref Guid eventContext);
+        [PreserveSig] int RegisterAudioSessionNotification(nint client);
+        [PreserveSig] int UnregisterAudioSessionNotification(nint client);
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetProcessId(out uint pid);
+    }
+
+    [Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISimpleAudioVolume
+    {
+        [PreserveSig] int SetMasterVolume(float level, ref Guid eventContext);
+        [PreserveSig] int GetMasterVolume(out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid eventContext);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+
+    public static void SyncProcessAudioMutes(IReadOnlyDictionary<int, bool> pidToShouldMute)
+    {
+        if (pidToShouldMute.Count == 0) return;
+
+        IMMDeviceEnumerator? enumerator = null;
+        IMMDeviceCollection? collection = null;
+        try
+        {
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            // 0 = eRender, 1 = DEVICE_STATE_ACTIVE
+            if (enumerator.EnumAudioEndpoints(0, 1, out collection) != 0 || collection == null)
+                return;
+
+            collection.GetCount(out uint devCount);
+            Guid mgrIid = new("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+            Guid emptyCtx = Guid.Empty;
+
+            for (uint d = 0; d < devCount; d++)
+            {
+                IMMDevice? dev = null;
+                IAudioSessionManager2? mgr = null;
+                IAudioSessionEnumerator? sessionEnum = null;
+                try
+                {
+                    if (collection.Item(d, out dev) != 0 || dev == null) continue;
+                    if (dev.Activate(ref mgrIid, 23, 0, out object mgrObj) != 0 || mgrObj is not IAudioSessionManager2 asm) continue;
+                    mgr = asm;
+                    if (mgr.GetSessionEnumerator(out sessionEnum) != 0 || sessionEnum == null) continue;
+
+                    sessionEnum.GetCount(out int sessCount);
+                    for (int i = 0; i < sessCount; i++)
+                    {
+                        IAudioSessionControl2? sc = null;
+                        try
+                        {
+                            if (sessionEnum.GetSession(i, out sc) != 0 || sc == null) continue;
+                            if (sc.GetProcessId(out uint pid) != 0 || pid == 0) continue;
+
+                            if (pidToShouldMute.TryGetValue((int)pid, out bool wantMute) && sc is ISimpleAudioVolume vol)
+                            {
+                                if (vol.GetMute(out bool curMute) == 0 && curMute != wantMute)
+                                    vol.SetMute(wantMute, ref emptyCtx);
+                            }
+                        }
+                        catch { }
+                        finally
+                        {
+                            if (sc != null) try { Marshal.ReleaseComObject(sc); } catch { }
+                        }
+                    }
+                }
+                catch { }
+                finally
+                {
+                    if (sessionEnum != null) try { Marshal.ReleaseComObject(sessionEnum); } catch { }
+                    if (mgr != null) try { Marshal.ReleaseComObject(mgr); } catch { }
+                    if (dev != null) try { Marshal.ReleaseComObject(dev); } catch { }
+                }
+            }
+        }
+        catch { }
+        finally
+        {
+            if (collection != null) try { Marshal.ReleaseComObject(collection); } catch { }
+            if (enumerator != null) try { Marshal.ReleaseComObject(enumerator); } catch { }
+        }
+    }
+
     public static string? TryGetProcessCommandLine(int pid)
     {
         try

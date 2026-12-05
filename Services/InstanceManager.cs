@@ -518,6 +518,7 @@ public sealed class InstanceManager : IDisposable
 
                     WindowCaptured?.Invoke(inst);
                 });
+                SyncAllProcessAudio();
 
                 // Keep guarding managed windows for 8s in case Roblox repositions/recreates its window after splash
                 var guardUntil = DateTime.UtcNow.AddSeconds(8);
@@ -615,6 +616,21 @@ public sealed class InstanceManager : IDisposable
             }
             AddWatchdogLog($"{inst.AccountName}: Re-embedded into Fleet managed viewport.");
         }
+        SyncAllProcessAudio();
+    }
+
+    public void SyncAllProcessAudio()
+    {
+        bool muteBg = _configStore.Config.MuteBackgroundAudio;
+        var map = new Dictionary<int, bool>();
+        foreach (var inst in Instances.ToList())
+        {
+            if (inst.Pid <= 0) continue;
+            bool shouldHear = inst.IsNormalWindow || (FocusedAccountId == inst.AccountId);
+            map[inst.Pid] = muteBg && !shouldHear;
+        }
+        if (map.Count > 0)
+            _ = Task.Run(() => Win32Interop.SyncProcessAudioMutes(map));
     }
 
     public void KillInstance(string accountId, bool clearDesired = true, string reason = "Manual stop")
@@ -666,6 +682,7 @@ public sealed class InstanceManager : IDisposable
                 Win32Interop.ApplyBackgroundResourcePolicy(target.Pid, ecoMode: false, lowerPriority: false);
             if (target.Hwnd != 0 && Win32Interop.IsWindow(target.Hwnd))
                 RunOnUi(() => Win32Interop.BringWindowToFront(target.Hwnd));
+            SyncAllProcessAudio();
             return;
         }
 
@@ -688,6 +705,7 @@ public sealed class InstanceManager : IDisposable
                 }
             }
         }
+        SyncAllProcessAudio();
         RunOnUi(() => FocusChanged?.Invoke(accountId));
     }
 
@@ -925,6 +943,7 @@ public sealed class InstanceManager : IDisposable
                 }
 
                 if (shouldTrim) _lastTrimUtc = DateTime.UtcNow;
+                SyncAllProcessAudio();
                 RunOnUi(() => TelemetryUpdated?.Invoke());
             }
             catch { }

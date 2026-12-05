@@ -2120,6 +2120,7 @@ public partial class MainWindow : Window
         cfg.MuteBackgroundAudio = MuteAudioChk.IsChecked == true;
         cfg.StrictCleanBlockExecutorLaunch = StrictCleanGuardChk.IsChecked == true;
         _app.ConfigStore.Save();
+        _app.InstanceManager.SyncAllProcessAudio();
     }
 
     private void PerfText_LostFocus(object s, RoutedEventArgs e)
