@@ -362,7 +362,11 @@ public sealed class InstanceManager : IDisposable
             long placeId = overridePlaceId > 0
                 ? overridePlaceId
                 : (acc.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId);
-            string? jobId = !string.IsNullOrWhiteSpace(overrideJobId) ? overrideJobId : acc.TargetJobId;
+            string? jobId = !string.IsNullOrWhiteSpace(overrideJobId)
+                ? overrideJobId
+                : (!string.IsNullOrWhiteSpace(acc.TargetJobId)
+                    ? acc.TargetJobId
+                    : (acc.TargetPlaceId <= 0 ? _configStore.Config.LastJoinJobId : string.Empty));
             if (placeId <= 0 && followUserId <= 0)
             {
                 inst.Status = InstanceRunStatus.Error;

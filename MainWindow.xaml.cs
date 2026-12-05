@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly App _app;
     private readonly Dictionary<string, (Border Card, EmbeddedRobloxHost Host)> _tileHosts = new();
     private bool _isInitializingUi = true;
+    private bool _isSyncingRightPanel;
     private bool _isClosingPromptOpen;
     private nint _lastFocusedHwnd;
     private double _lastMiniViewportWidth;
@@ -36,6 +37,7 @@ public partial class MainWindow : Window
 
         InstancesGrid.ItemsSource = _app.InstanceManager.Instances;
         AttachMarqueeSelection(InstancesGrid, SelectionOverlay, SelectionMarquee);
+        InstancesGrid.SelectionChanged += (_, _) => SyncRightPanelFromSelection();
         TelemetryGrid.ItemsSource = _app.InstanceManager.Instances;
         AttachMarqueeSelection(TelemetryGrid, TelemetrySelectionOverlay, TelemetrySelectionMarquee);
         VersionsGrid.ItemsSource = _app.WeaoService.KnownVersions;
@@ -43,6 +45,7 @@ public partial class MainWindow : Window
 
         LoadSettingsIntoUi();
         RefreshGroupChoices();
+        SyncRightPanelFromSelection();
         BuildThemeCards();
         RebuildMiniGridTiles();
         PotassiumView.Initialize(_app);
@@ -1256,6 +1259,7 @@ public partial class MainWindow : Window
         if (_isInitializingUi) return;
         SyncAutoStartGroupCheckbox();
         ApplyGroupFilter();
+        SyncRightPanelFromSelection();
     }
 
     private void AutoStartGroupChk_Changed(object s, RoutedEventArgs e)
@@ -1399,11 +1403,12 @@ public partial class MainWindow : Window
         var win = new GamesBrowserWindow(_app.ConfigStore, curPlaceId, initialTab: 0) { Owner = this };
         win.PlaceSelected += (placeId, jobId, launchNow) =>
         {
+            _isSyncingRightPanel = true;
             JoinPlaceIdBox.Text = placeId.ToString();
             JoinJobIdBox.Text = jobId ?? "";
-            _app.ConfigStore.Config.DefaultPlaceId = placeId;
-            _app.ConfigStore.Config.LastJoinJobId = jobId ?? "";
-            _app.ConfigStore.Save();
+            _isSyncingRightPanel = false;
+
+            ApplyRightPanelPlaceToScope(placeId, jobId ?? "", updatePlace: true, updateJob: true);
             RefreshSavedPlacePresets();
             _ = UpdatePlaceTitleAsync(placeId);
 
@@ -1414,9 +1419,10 @@ public partial class MainWindow : Window
             }
             else
             {
+                string scopeDesc = GetScopeSummaryText();
                 FooterStatusLbl.Text = string.IsNullOrEmpty(jobId)
-                    ? $"Selected Place ID {placeId}."
-                    : $"Inserted Place {placeId} & Job {jobId}.";
+                    ? $"Set Place {placeId} ({scopeDesc})."
+                    : $"Set Place {placeId} & Job {jobId} ({scopeDesc}).";
             }
         };
         win.ShowDialog();
@@ -1500,28 +1506,134 @@ public partial class MainWindow : Window
         FooterStatusLbl.Text = $"Embedded {targets.Count} window(s) back into Fleet.";
     }
 
+    private List<InstanceState> GetEffectiveTargetInstances()
+    {
+        var selected = GetSelectedFleetInstances();
+        if (selected.Count > 0) return selected;
+
+        string selGroup = GroupFilterCombo?.SelectedItem?.ToString() ?? "All Groups";
+        return _app.InstanceManager.Instances
+            .Where(i => selGroup == "All Groups" ||
+                (string.IsNullOrWhiteSpace(i.GroupName) ? "Default" : i.GroupName.Trim())
+                .Equals(selGroup, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private string GetScopeSummaryText()
+    {
+        var selected = GetSelectedFleetInstances();
+        if (selected.Count == 1) return selected[0].VisibleAccountName;
+        if (selected.Count > 1) return $"{selected.Count} selected";
+        string selGroup = GroupFilterCombo?.SelectedItem?.ToString() ?? "All Groups";
+        return selGroup == "All Groups" ? "All Accounts" : $"Group: {selGroup}";
+    }
+
+    private void SyncRightPanelFromSelection()
+    {
+        if (_isInitializingUi || _isSyncingRightPanel || JoinPlaceIdBox == null) return;
+        _isSyncingRightPanel = true;
+        try
+        {
+            var selected = GetSelectedFleetInstances();
+            var cfg = _app.ConfigStore.Config;
+            long displayPlace = cfg.DefaultPlaceId;
+            string displayJob = cfg.LastJoinJobId;
+
+            if (selected.Count > 0)
+            {
+                var acc = cfg.Accounts.FirstOrDefault(a => a.Id == selected[0].AccountId);
+                if (acc != null)
+                {
+                    displayPlace = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : cfg.DefaultPlaceId;
+                    displayJob = acc.TargetPlaceId > 0 ? acc.TargetJobId : (!string.IsNullOrEmpty(acc.TargetJobId) ? acc.TargetJobId : cfg.LastJoinJobId);
+                }
+                RightScopeLbl.Text = selected.Count == 1
+                    ? $"Applies to: {selected[0].VisibleAccountName} (Selected)"
+                    : $"Applies to: {selected.Count} Selected Account(s)";
+                RightScopeLbl.Foreground = (Brush)Application.Current.Resources["AccentHoverColor"];
+                RightScopeBorder.BorderBrush = (Brush)Application.Current.Resources["AccentColor"];
+                JoinServerBtn.Content = selected.Count == 1 ? "Join Server (1 Selected)" : $"Join Server ({selected.Count} Selected)";
+            }
+            else
+            {
+                string grp = GroupFilterCombo?.SelectedItem?.ToString() ?? "All Groups";
+                RightScopeLbl.Text = grp == "All Groups"
+                    ? "Applies to: All Accounts (nothing selected)"
+                    : $"Applies to: All in Group '{grp}'";
+                RightScopeLbl.Foreground = (Brush)Application.Current.Resources["StatusSuccess"];
+                RightScopeBorder.BorderBrush = (Brush)Application.Current.Resources["BorderColor"];
+                JoinServerBtn.Content = grp == "All Groups" ? "Join Server (All)" : $"Join Server ({grp})";
+            }
+
+            JoinPlaceIdBox.Text = displayPlace > 0 ? displayPlace.ToString() : "";
+            JoinJobIdBox.Text = displayJob ?? "";
+            _ = UpdatePlaceTitleAsync(displayPlace);
+        }
+        finally
+        {
+            _isSyncingRightPanel = false;
+        }
+    }
+
+    private void ApplyRightPanelPlaceToScope(long placeId, string jobId, bool updatePlace, bool updateJob)
+    {
+        var selected = GetSelectedFleetInstances();
+        var cfg = _app.ConfigStore.Config;
+
+        if (selected.Count > 0)
+        {
+            foreach (var inst in selected)
+            {
+                var acc = cfg.Accounts.FirstOrDefault(a => a.Id == inst.AccountId);
+                if (acc == null) continue;
+                if (updatePlace)
+                {
+                    acc.TargetPlaceId = placeId;
+                    if (inst.Pid == 0)
+                        inst.PlaceId = placeId > 0 ? placeId : cfg.DefaultPlaceId;
+                }
+                if (updateJob)
+                    acc.TargetJobId = jobId ?? string.Empty;
+            }
+        }
+        else
+        {
+            if (updatePlace) cfg.DefaultPlaceId = placeId;
+            if (updateJob) cfg.LastJoinJobId = jobId ?? string.Empty;
+
+            foreach (var acc in cfg.Accounts)
+            {
+                if (updatePlace) acc.TargetPlaceId = 0; // inherit Global Default
+                if (updateJob) acc.TargetJobId = string.Empty;
+            }
+            foreach (var inst in _app.InstanceManager.Instances)
+            {
+                if (inst.Pid == 0 && updatePlace)
+                    inst.PlaceId = placeId;
+            }
+        }
+
+        _app.ConfigStore.Save();
+    }
+
     private void JoinServer_Click(object s, RoutedEventArgs e)
     {
-        var targets = GetSelectedFleetInstances();
+        var targets = GetEffectiveTargetInstances()
+            .Where(i => _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == i.AccountId)?.Enabled ?? true)
+            .ToList();
         if (targets.Count == 0)
         {
-            FooterStatusLbl.Text = "Select at least one account in the list first — nothing was launched.";
-            InstancesGrid.Focus();
+            FooterStatusLbl.Text = "No enabled accounts available to join.";
             return;
         }
 
         _ = long.TryParse(JoinPlaceIdBox.Text.Trim(), out long placeId);
         string jobId = JoinJobIdBox.Text.Trim();
 
-        if (placeId > 0)
-        {
-            _app.ConfigStore.Config.DefaultPlaceId = placeId;
-            _app.ConfigStore.Config.LastJoinJobId = jobId;
-            _app.ConfigStore.Save();
-            _ = UpdatePlaceTitleAsync(placeId);
-        }
+        ApplyRightPanelPlaceToScope(placeId, jobId, updatePlace: placeId > 0, updateJob: true);
+        if (placeId > 0) _ = UpdatePlaceTitleAsync(placeId);
 
-        FooterStatusLbl.Text = $"Joining Place {placeId}{(string.IsNullOrEmpty(jobId) ? "" : " (Job " + jobId + ")")} with {targets.Count} account(s)...";
+        FooterStatusLbl.Text = $"Joining Place {placeId}{(string.IsNullOrEmpty(jobId) ? "" : " (Job " + jobId + ")")} with {targets.Count} account(s) ({GetScopeSummaryText()})...";
         _ = Task.Run(async () =>
         {
             foreach (var inst in targets.OrderBy(t => t.IsCleanIsolated))
@@ -1541,15 +1653,16 @@ public partial class MainWindow : Window
         _app.ConfigStore.Config.LastFollowUsername = targetUser;
         _app.ConfigStore.Save();
 
-        var targets = GetSelectedFleetInstances();
+        var targets = GetEffectiveTargetInstances()
+            .Where(i => _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == i.AccountId)?.Enabled ?? true)
+            .ToList();
         if (targets.Count == 0)
         {
-            FooterStatusLbl.Text = "Select at least one account in the list first to follow into server.";
-            InstancesGrid.Focus();
+            FooterStatusLbl.Text = "No enabled accounts available to follow into server.";
             return;
         }
 
-        FooterStatusLbl.Text = $"Looking up live server for '{targetUser}'...";
+        FooterStatusLbl.Text = $"Looking up live server for '{targetUser}' ({GetScopeSummaryText()})...";
         string? observerCookie = null;
         var firstAcc = _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == targets[0].AccountId && a.HasCookie)
                        ?? _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.HasCookie);
@@ -1565,11 +1678,11 @@ public partial class MainWindow : Window
 
         if (res.PlaceId > 0)
         {
+            _isSyncingRightPanel = true;
             JoinPlaceIdBox.Text = res.PlaceId.ToString();
             JoinJobIdBox.Text = res.JobId;
-            _app.ConfigStore.Config.DefaultPlaceId = res.PlaceId;
-            _app.ConfigStore.Config.LastJoinJobId = res.JobId;
-            _app.ConfigStore.Save();
+            _isSyncingRightPanel = false;
+            ApplyRightPanelPlaceToScope(res.PlaceId, res.JobId, updatePlace: true, updateJob: true);
             _ = UpdatePlaceTitleAsync(res.PlaceId);
         }
 
@@ -1796,7 +1909,7 @@ public partial class MainWindow : Window
     private void SetAlias_Click(object s, RoutedEventArgs e)
     {
         string txt = QuickMetaBox.Text.Trim();
-        var targets = GetSelectedFleetInstances();
+        var targets = GetEffectiveTargetInstances();
         foreach (var inst in targets)
         {
             var acc = _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == inst.AccountId);
@@ -1804,12 +1917,13 @@ public partial class MainWindow : Window
         }
         _app.ConfigStore.Save();
         RefreshAccountsViews();
+        FooterStatusLbl.Text = $"Updated Alias for {targets.Count} account(s) ({GetScopeSummaryText()}).";
     }
 
     private void SetDescription_Click(object s, RoutedEventArgs e)
     {
         string txt = QuickMetaBox.Text.Trim();
-        var targets = GetSelectedFleetInstances();
+        var targets = GetEffectiveTargetInstances();
         foreach (var inst in targets)
         {
             var acc = _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == inst.AccountId);
@@ -1817,29 +1931,34 @@ public partial class MainWindow : Window
         }
         _app.ConfigStore.Save();
         RefreshAccountsViews();
+        FooterStatusLbl.Text = $"Updated Description for {targets.Count} account(s) ({GetScopeSummaryText()}).";
     }
 
     private void ClearJobId_Click(object s, RoutedEventArgs e)
     {
+        _isSyncingRightPanel = true;
         JoinJobIdBox.Text = string.Empty;
-        _app.ConfigStore.Config.LastJoinJobId = string.Empty;
-        _app.ConfigStore.Save();
+        _isSyncingRightPanel = false;
+        ApplyRightPanelPlaceToScope(0, string.Empty, updatePlace: false, updateJob: true);
+        FooterStatusLbl.Text = $"Cleared Job ID ({GetScopeSummaryText()}).";
     }
 
     private void JoinPlaceIdBox_LostFocus(object s, RoutedEventArgs e)
     {
+        if (_isInitializingUi || _isSyncingRightPanel) return;
         if (long.TryParse(JoinPlaceIdBox.Text.Trim(), out long p))
         {
-            _app.ConfigStore.Config.DefaultPlaceId = p;
-            _app.ConfigStore.Save();
+            ApplyRightPanelPlaceToScope(p, string.Empty, updatePlace: true, updateJob: false);
             _ = UpdatePlaceTitleAsync(p);
+            FooterStatusLbl.Text = $"Updated Place ID {p} ({GetScopeSummaryText()}).";
         }
     }
 
     private void JoinJobIdBox_LostFocus(object s, RoutedEventArgs e)
     {
-        _app.ConfigStore.Config.LastJoinJobId = JoinJobIdBox.Text.Trim();
-        _app.ConfigStore.Save();
+        if (_isInitializingUi || _isSyncingRightPanel) return;
+        ApplyRightPanelPlaceToScope(0, JoinJobIdBox.Text.Trim(), updatePlace: false, updateJob: true);
+        FooterStatusLbl.Text = $"Updated Job ID ({GetScopeSummaryText()}).";
     }
 
     private async Task UpdatePlaceTitleAsync(long placeId)
@@ -1882,15 +2001,17 @@ public partial class MainWindow : Window
 
     private void SavedPlaceCombo_SelectionChanged(object s, SelectionChangedEventArgs e)
     {
-        if (_isInitializingUi || SavedPlaceCombo.SelectedIndex <= 0) return;
+        if (_isInitializingUi || _isSyncingRightPanel || SavedPlaceCombo.SelectedIndex <= 0) return;
         int idx = SavedPlaceCombo.SelectedIndex - 1;
         var list = _app.ConfigStore.Config.SavedPlaces;
         if (idx >= 0 && idx < list.Count)
         {
+            _isSyncingRightPanel = true;
             JoinPlaceIdBox.Text = list[idx].PlaceId.ToString();
             PlaceTitleLbl.Text = list[idx].Name;
-            _app.ConfigStore.Config.DefaultPlaceId = list[idx].PlaceId;
-            _app.ConfigStore.Save();
+            _isSyncingRightPanel = false;
+            ApplyRightPanelPlaceToScope(list[idx].PlaceId, string.Empty, updatePlace: true, updateJob: false);
+            FooterStatusLbl.Text = $"Selected preset '{list[idx].Name}' ({GetScopeSummaryText()}).";
         }
     }
 
