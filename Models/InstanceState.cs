@@ -128,7 +128,7 @@ public sealed class InstanceState : INotifyPropertyChanged
     public bool EffectiveAlwaysNormal => AlwaysNormalMode || GroupNormalMode;
     public string WindowModeBadge => IsNormalWindow
         ? "Normal Win"
-        : (EffectiveAlwaysNormal ? (AlwaysNormalMode ? "Always Norm" : "Grp Norm") : "Managed");
+        : (AlwaysNormalMode ? "Start: Norm" : (GroupNormalMode ? "Grp: Norm" : "Embedded"));
     public string NormalButtonText => IsNormalWindow ? "Embed" : "Normal";
 
     public int Pid { get => _pid; set { if (SetField(ref _pid, value)) { OnPropertyChanged(nameof(PidDisplay)); OnPropertyChanged(nameof(IsRunning)); RefreshStateCategories(); } } }

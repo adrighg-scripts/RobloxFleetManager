@@ -399,8 +399,8 @@
                                 <StackPanel Orientation="Horizontal">
                                     <CheckBox x:Name="AutoStartGroupChk" Content="Auto-Launch Group on Start" VerticalAlignment="Center" FontSize="11.5" Margin="0,0,14,0"
                                               Checked="AutoStartGroupChk_Changed" Unchecked="AutoStartGroupChk_Changed"/>
-                                    <CheckBox x:Name="NormalModeGroupChk" Content="Always Launch Group Normally" VerticalAlignment="Center" FontSize="11.5"
-                                              ToolTip="Accounts in this group always start as normal standalone Roblox windows (full FPS, sound, taskbar, no throttling)"
+                                    <CheckBox x:Name="NormalModeGroupChk" Content="Always Launch Group Normally (No Embed)" VerticalAlignment="Center" FontSize="11.5"
+                                              ToolTip="Accounts in the selected group always launch directly as normal desktop windows (not embedded)"
                                               Checked="NormalModeGroupChk_Changed" Unchecked="NormalModeGroupChk_Changed"/>
                                 </StackPanel>
                             </StackPanel>
@@ -455,12 +455,12 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Start (Click)" Width="86" SortMemberPath="WindowModeBadge">
+                                        <DataGridTemplateColumn Header="Launch (Click)" Width="92" SortMemberPath="WindowModeBadge">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <Button Content="{Binding WindowModeBadge}" Style="{StaticResource WindowModeBtnStyle}"
                                                             Click="RowToggleAlwaysNormal_Click"
-                                                            ToolTip="Click to toggle Always Launch Normally for this account"/>
+                                                            ToolTip="Click to toggle: Start: Norm (Normal window on launch, NOT embedded) vs Embedded"/>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
@@ -487,18 +487,20 @@
                             </Grid>
 
                             <DockPanel Grid.Row="3" Margin="2,10,2,0">
-                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                                    <Button Content="Add Account (Browser)" Style="{StaticResource PrimaryBtn}" Padding="10,6" Margin="0,0,6,0" Click="AddAccountBrowser_Click"/>
-                                    <Button Content="+ Cookie" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,6,0" Click="AddAccount_Click"/>
-                                    <Button Content="Edit" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,6,0" Click="EditFleetAccount_Click"/>
-                                    <Button Content="Toggle Exec" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,6,0" Click="ToggleExecutorSelected_Click"
+                                <WrapPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                    <Button Content="Add (Browser)" Style="{StaticResource PrimaryBtn}" Padding="9,5" Margin="0,0,5,0" Click="AddAccountBrowser_Click"/>
+                                    <Button Content="+ Cookie" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="AddAccount_Click"/>
+                                    <Button Content="Edit" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="EditFleetAccount_Click"/>
+                                    <Button Content="Toggle Exec" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="ToggleExecutorSelected_Click"
                                             ToolTip="Toggle Executor Allowed / CLEAN (No Exec) for all selected accounts"/>
-                                    <Button Content="Remove" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,10,0" Click="RemoveSelectedFleet_Click"/>
+                                    <Button Content="Start Normal" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="CtxToggleAlwaysNormal_Click"
+                                            ToolTip="Toggle selected accounts: always launch as normal window (not embedded) vs Embedded"/>
+                                    <Button Content="Remove" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,8,0" Click="RemoveSelectedFleet_Click"/>
                                     <CheckBox x:Name="HideUsernamesChk" Content="Censor Names" VerticalAlignment="Center"
                                               ToolTip="Censor all account names everywhere — click any name to reveal it"
                                               Checked="HideUsernames_Changed" Unchecked="HideUsernames_Changed"/>
-                                </StackPanel>
-                                <Button Content="Open Browser" Style="{StaticResource SecondaryBtn}" Padding="12,6" HorizontalAlignment="Right" Click="OpenSelectedBrowser_Click"/>
+                                </WrapPanel>
+                                <Button Content="Open Browser" Style="{StaticResource SecondaryBtn}" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OpenSelectedBrowser_Click"/>
                             </DockPanel>
                         </Grid>
                     </Border>

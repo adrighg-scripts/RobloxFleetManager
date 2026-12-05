@@ -551,6 +551,8 @@ public sealed class InstanceManager : IDisposable
 
         if (normalWindow)
         {
+            // Popped-out Normal windows are actively controlled by the user: never auto-restart or yank back to default PlaceId
+            inst.DesiredRunning = false;
             if (wasFocused)
             {
                 FocusedAccountId = null;
@@ -569,6 +571,7 @@ public sealed class InstanceManager : IDisposable
         }
         else
         {
+            if (inst.Pid > 0) inst.DesiredRunning = true;
             RunOnUi(() =>
             {
                 if (inst.Hwnd != 0 && Win32Interop.IsWindow(inst.Hwnd) && FocusedAccountId != inst.AccountId)
@@ -905,6 +908,8 @@ public sealed class InstanceManager : IDisposable
 
     private static void ResetStoppedState(InstanceState inst, string reason)
     {
+        if (inst.IsNormalWindow)
+            inst.DesiredRunning = false;
         inst.Pid = 0;
         inst.Hwnd = 0;
         inst.IsNormalWindow = false;

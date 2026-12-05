@@ -1077,7 +1077,11 @@ public partial class MainWindow : Window
     private void CtxToggleAlwaysNormal_Click(object s, RoutedEventArgs e)
     {
         var targets = GetSelectedFleetInstances();
-        if (targets.Count == 0) return;
+        if (targets.Count == 0)
+        {
+            FooterStatusLbl.Text = "Select one or more accounts first to toggle Start Normally (not embedded).";
+            return;
+        }
         bool enable = !targets[0].AlwaysNormalMode;
         foreach (var inst in targets)
         {
@@ -1087,8 +1091,8 @@ public partial class MainWindow : Window
         }
         _app.ConfigStore.Save();
         FooterStatusLbl.Text = enable
-            ? $"{targets.Count} account(s) set to Always Launch Normally."
-            : $"{targets.Count} account(s) set to Managed launch.";
+            ? $"{targets.Count} account(s) set to Start Normally (not embedded on launch)."
+            : $"{targets.Count} account(s) set to Embedded launch.";
     }
 
     private void RowToggleExecutor_Click(object s, RoutedEventArgs e)
