@@ -107,6 +107,11 @@ public sealed class BridgeServer : IDisposable
                 var inst = ResolveBridgeInstance(hasJson ? bodyJson : default);
                 if (inst == null)
                 {
+                    if (IsConfigAccountClean(hasJson ? bodyJson : default))
+                    {
+                        await WriteJsonAsync(res, 403, new { allowed = false, isolated = true, reason = "CLEAN_NEVER_TOUCH" });
+                        return;
+                    }
                     await WriteJsonAsync(res, 200, new { allowed = true, isolated = false, untracked = true });
                     return;
                 }
@@ -416,6 +421,16 @@ public sealed class BridgeServer : IDisposable
         {
             try { await WriteJsonAsync(res, 500, new { error = ex.Message }); } catch { }
         }
+    }
+
+    private bool IsConfigAccountClean(JsonElement body)
+    {
+        if (body.ValueKind != JsonValueKind.Object) return false;
+        long uid = body.TryGetProperty("userId", out var uidEl) && uidEl.TryGetInt64(out long u) ? u : 0;
+        string? uname = body.TryGetProperty("username", out var unEl) ? unEl.GetString() : null;
+        return _configStore.Config.Accounts.Any(a => a.IsCleanIsolated &&
+            ((uid > 0 && a.UserId == uid) ||
+             (!string.IsNullOrWhiteSpace(uname) && a.Username.Equals(uname, StringComparison.OrdinalIgnoreCase))));
     }
 
     private InstanceState? ResolveBridgeInstance(JsonElement body)

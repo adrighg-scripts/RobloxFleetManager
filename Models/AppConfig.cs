@@ -56,6 +56,7 @@ public sealed class AppConfig
     public string PotassiumExePath { get; set; } = string.Empty;
     public bool HidePotassiumWindow { get; set; } = true;
     public bool AutoStartPotassiumHidden { get; set; } = true;
+    public bool StrictCleanBlockExecutorLaunch { get; set; } = true;
     public List<string> RecentScripts { get; set; } = new();
 
     // Performance & Resource Optimization

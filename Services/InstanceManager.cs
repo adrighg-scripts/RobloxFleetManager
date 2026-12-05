@@ -265,8 +265,35 @@ public sealed class InstanceManager : IDisposable
 
         if (markDesired) inst.DesiredRunning = true;
 
-        if (!acc.IsCleanIsolated && _configStore.Config.AutoStartPotassiumHidden)
-            ExecutorAttachNeeded?.Invoke();
+        if (!acc.IsCleanIsolated)
+        {
+            if (_configStore.Config.AutoStartPotassiumHidden)
+                ExecutorAttachNeeded?.Invoke();
+            if (Instances.Any(i => i.Pid > 0 && i.IsCleanIsolated))
+                AddWatchdogLog($"Notice: Launching Executor-Allowed '{inst.AccountName}' while CLEAN account(s) are running.");
+        }
+        else if (_configStore.Config.StrictCleanBlockExecutorLaunch)
+        {
+            // Give recently launched Executor-Allowed accounts a brief window to finish attaching before stopping executor
+            var waitDeadline = DateTime.UtcNow.AddSeconds(14);
+            while (!ct.IsCancellationRequested && DateTime.UtcNow < waitDeadline)
+            {
+                bool pendingAttach = Instances.Any(i =>
+                    i.Pid > 0 && !i.IsCleanIsolated && !i.ExecutorConnected &&
+                    i.StartedAtUtc.HasValue && (DateTime.UtcNow - i.StartedAtUtc.Value).TotalSeconds < 14);
+                if (!pendingAttach) break;
+                inst.Status = InstanceRunStatus.Queued;
+                inst.StatusDetail = "Waiting Allowed attach before Clean Guard...";
+                await Task.Delay(500, ct);
+            }
+
+            int killedExec = StopRunningExecutorProcesses();
+            if (killedExec > 0)
+            {
+                string execTitle = ExecutorDiscoveryService.GetActiveProfile(_configStore.Config)?.Name ?? "Executor";
+                AddWatchdogLog($"Strict Clean Guard: Closed {execTitle} ({killedExec} proc) before launching CLEAN '{inst.AccountName}' so it cannot attach.");
+            }
+        }
 
         if (inst.Pid > 0)
         {
@@ -601,6 +628,44 @@ public sealed class InstanceManager : IDisposable
             }
         }
         RunOnUi(() => FocusChanged?.Invoke(accountId));
+    }
+
+    public int StopRunningExecutorProcesses()
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var active = ExecutorDiscoveryService.GetActiveProfile(_configStore.Config);
+        if (active != null && !string.IsNullOrWhiteSpace(active.EffectiveProcessName))
+            names.Add(active.EffectiveProcessName);
+        foreach (var p in _configStore.Config.ExecutorProfiles)
+        {
+            if (!string.IsNullOrWhiteSpace(p.EffectiveProcessName))
+                names.Add(p.EffectiveProcessName);
+        }
+        if (names.Count == 0) names.Add("Potassium");
+
+        int killed = 0;
+        foreach (string procName in names)
+        {
+            try
+            {
+                foreach (var proc in Process.GetProcessesByName(procName))
+                {
+                    try
+                    {
+                        if (!proc.HasExited)
+                        {
+                            proc.Kill(entireProcessTree: true);
+                            proc.WaitForExit(1500);
+                            killed++;
+                        }
+                    }
+                    catch { }
+                    finally { proc.Dispose(); }
+                }
+            }
+            catch { }
+        }
+        return killed;
     }
 
     public bool EnqueueScriptForAccount(string accountId, string luaCode, out string reason)

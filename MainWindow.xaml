@@ -864,6 +864,9 @@
                                     <CheckBox x:Name="HideUsernamesSettingsChk" Content="Censor Account Names Everywhere (Click Name to Reveal)" Margin="0,0,0,8"
                                               ToolTip="Hides all account names across Fleet Studio until you click a name to reveal it"
                                               Checked="HideUsernames_Changed" Unchecked="HideUsernames_Changed"/>
+                                    <CheckBox x:Name="StrictCleanGuardChk" Content="Strict Clean Guard: Close Executor before launching CLEAN accounts" Margin="0,0,0,8"
+                                              ToolTip="Closes the active executor before starting any CLEAN / NO EXEC account so AutoAttach cannot touch excluded accounts"
+                                              Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
                                     <CheckBox x:Name="EcoQosChk" Content="Windows Efficiency Mode (EcoQoS) for Background" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
                                     <CheckBox x:Name="LowPrioChk" Content="Below-Normal CPU Priority for Background" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
                                     <CheckBox x:Name="TrimMemChk" Content="Periodic Memory / Working-Set Trimming" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>

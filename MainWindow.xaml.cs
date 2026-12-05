@@ -156,7 +156,9 @@ public partial class MainWindow : Window
     {
         var cfg = _app.ConfigStore.Config;
         foreach (var acc in cfg.Accounts.Where(a => a.Enabled &&
-            (a.AutoStartOnLaunch || cfg.AutoLaunchGroups.Contains(a.GroupName ?? "Default", StringComparer.OrdinalIgnoreCase))).ToList())
+            (a.AutoStartOnLaunch || cfg.AutoLaunchGroups.Contains(a.GroupName ?? "Default", StringComparer.OrdinalIgnoreCase)))
+            .OrderBy(a => a.IsCleanIsolated)
+            .ToList())
         {
             await _app.InstanceManager.LaunchAccountAsync(acc.Id);
         }
@@ -170,6 +172,7 @@ public partial class MainWindow : Window
         FollowUsernameBox.Text = cfg.LastFollowUsername;
         HideUsernamesChk.IsChecked = cfg.HideUsernames;
         HideUsernamesSettingsChk.IsChecked = cfg.HideUsernames;
+        StrictCleanGuardChk.IsChecked = cfg.StrictCleanBlockExecutorLaunch;
         RefreshSavedPlacePresets();
         _ = UpdatePlaceTitleAsync(cfg.DefaultPlaceId);
         WatchdogEnabledChk.IsChecked = cfg.WatchdogEnabled;
@@ -962,7 +965,7 @@ public partial class MainWindow : Window
     {
         _ = Task.Run(async () =>
         {
-            foreach (var acc in _app.ConfigStore.Config.Accounts.Where(a => a.Enabled).ToList())
+            foreach (var acc in _app.ConfigStore.Config.Accounts.Where(a => a.Enabled).OrderBy(a => a.IsCleanIsolated).ToList())
                 await _app.InstanceManager.LaunchAccountAsync(acc.Id);
         });
     }
@@ -1262,7 +1265,9 @@ public partial class MainWindow : Window
     {
         string sel = GroupFilterCombo.SelectedItem?.ToString() ?? "All Groups";
         var accs = _app.ConfigStore.Config.Accounts.Where(a => a.Enabled &&
-            (sel == "All Groups" || (string.IsNullOrWhiteSpace(a.GroupName) ? "Default" : a.GroupName.Trim()).Equals(sel, StringComparison.OrdinalIgnoreCase))).ToList();
+            (sel == "All Groups" || (string.IsNullOrWhiteSpace(a.GroupName) ? "Default" : a.GroupName.Trim()).Equals(sel, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(a => a.IsCleanIsolated)
+            .ToList();
         if (accs.Count == 0)
         {
             FooterStatusLbl.Text = $"No enabled accounts in '{sel}'.";
@@ -1465,7 +1470,7 @@ public partial class MainWindow : Window
         FooterStatusLbl.Text = $"Joining Place {placeId}{(string.IsNullOrEmpty(jobId) ? "" : " (Job " + jobId + ")")} with {targets.Count} account(s)...";
         _ = Task.Run(async () =>
         {
-            foreach (var inst in targets)
+            foreach (var inst in targets.OrderBy(t => t.IsCleanIsolated))
                 await _app.InstanceManager.LaunchAccountAsync(inst.AccountId, placeId, jobId);
         });
     }
@@ -1520,7 +1525,7 @@ public partial class MainWindow : Window
 
         _ = Task.Run(async () =>
         {
-            foreach (var inst in targets)
+            foreach (var inst in targets.OrderBy(t => t.IsCleanIsolated))
                 await _app.InstanceManager.LaunchAccountAsync(inst.AccountId, res.PlaceId, res.JobId, res.TargetUserId);
         });
     }
@@ -1938,6 +1943,7 @@ public partial class MainWindow : Window
         cfg.AutoTrimMemory = TrimMemChk.IsChecked == true;
         cfg.Disable3dRenderingInBackground = Disable3dChk.IsChecked == true;
         cfg.MuteBackgroundAudio = MuteAudioChk.IsChecked == true;
+        cfg.StrictCleanBlockExecutorLaunch = StrictCleanGuardChk.IsChecked == true;
         _app.ConfigStore.Save();
     }
 

@@ -128,10 +128,15 @@ public partial class PotassiumReplicaView : UserControl
 
         _isLoadingUi = false;
 
-        if (ActiveProfile != null && _app.ConfigStore.Config.AutoStartPotassiumHidden && IsRunningElevated())
+        // Only auto-start the executor on startup if an Executor-Allowed account is set to auto-start
+        // (prevents idle executor AutoAttach from injecting into CLEAN / NO EXEC accounts)
+        var cfg = _app.ConfigStore.Config;
+        bool willAutoStartAllowed = cfg.Accounts.Any(a => a.Enabled && !a.IsCleanIsolated &&
+            (a.AutoStartOnLaunch || cfg.AutoLaunchGroups.Contains(a.GroupName ?? "Default", StringComparer.OrdinalIgnoreCase)));
+        if (ActiveProfile != null && cfg.AutoStartPotassiumHidden && IsRunningElevated() && willAutoStartAllowed)
         {
-            try { PotassiumBridgeDeployer.DeployBridgeScript(_app.ConfigStore.Config); } catch { }
-            _ = EnsurePotassiumRunningAsync(hideWindow: _app.ConfigStore.Config.HidePotassiumWindow);
+            try { PotassiumBridgeDeployer.DeployBridgeScript(cfg); } catch { }
+            _ = EnsurePotassiumRunningAsync(hideWindow: cfg.HidePotassiumWindow);
         }
     }
 
@@ -663,6 +668,18 @@ public partial class PotassiumReplicaView : UserControl
         {
             AddCustomExecutor_Click(sender, e);
             return;
+        }
+        if (_app.ConfigStore.Config.StrictCleanBlockExecutorLaunch &&
+            _app.InstanceManager.Instances.Any(i => i.Pid > 0 && i.IsCleanIsolated))
+        {
+            var ans = MessageBox.Show(
+                $"One or more CLEAN / NO EXEC accounts are currently running.\n\n" +
+                $"If you start or attach '{GetActiveExecutorName()}' while AutoAttach is enabled, it may inject into those excluded accounts.\n\n" +
+                $"Do you want to start '{GetActiveExecutorName()}' anyway?",
+                "Strict Clean Guard Warning",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (ans != MessageBoxResult.Yes)
+                return;
         }
         try
         {
