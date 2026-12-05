@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private bool _isInitializingUi = true;
     private bool _isClosingPromptOpen;
     private nint _lastFocusedHwnd;
+    private double _lastMiniViewportWidth;
     private Point _dragSelectStart;
     private bool _dragSelectArmed;
     private bool _isMarqueeSelecting;
@@ -60,6 +61,7 @@ public partial class MainWindow : Window
 
         Loaded += (_, _) =>
         {
+            UpdateMiniGridTileSizes();
             SyncAllViewportVisuals();
             AlignFocusedWindow();
         };
@@ -67,12 +69,23 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) => OnHostWindowBoundsChanged();
         StateChanged += (_, _) => Dispatcher.BeginInvoke(() =>
         {
+            UpdateMiniGridTileSizes();
             OnHostWindowBoundsChanged();
             SyncAllViewportVisuals();
             AlignFocusedWindow();
         });
         FocusRobloxHost.SizeChanged += (_, _) => AlignFocusedWindow();
-        MiniGridScroll.ScrollChanged += (_, _) => SyncAllViewportVisuals();
+        MiniGridScroll.SizeChanged += (_, _) =>
+        {
+            UpdateMiniGridTileSizes();
+            SyncAllViewportVisuals();
+        };
+        MiniGridScroll.ScrollChanged += (_, _) =>
+        {
+            if (Math.Abs(MiniGridScroll.ViewportWidth - _lastMiniViewportWidth) > 1.0)
+                UpdateMiniGridTileSizes();
+            SyncAllViewportVisuals();
+        };
         Closing += (_, args) =>
         {
             if (_isClosingPromptOpen)
@@ -523,7 +536,37 @@ public partial class MainWindow : Window
             _tileHosts[inst.AccountId] = (card, host);
         }
 
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, SyncAllViewportVisuals);
+        UpdateMiniGridTileSizes();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            UpdateMiniGridTileSizes();
+            SyncAllViewportVisuals();
+        });
+    }
+
+    private void UpdateMiniGridTileSizes()
+    {
+        if (MiniGridScroll == null || _tileHosts.Count == 0) return;
+
+        double vpW = MiniGridScroll.ViewportWidth;
+        if (vpW <= 40)
+            vpW = MiniGridScroll.ActualWidth > 40 ? MiniGridScroll.ActualWidth - 18 : Math.Max(780, ActualWidth - 250);
+
+        _lastMiniViewportWidth = vpW;
+        double availW = Math.Max(420, vpW - 4);
+        const double marginTotal = 8.0; // Margin = Thickness(4) -> 4px left + 4px right
+        double preferredSlot = Math.Clamp(_app.ConfigStore.Config.GridTileWidth, 160, 640) + marginTotal;
+        int cols = Math.Max(3, (int)Math.Floor(availW / preferredSlot));
+
+        double cardW = Math.Floor((availW / cols) - marginTotal);
+        if (cardW < 130) cardW = 130;
+        double cardH = Math.Round(cardW * (9.0 / 16.0) + 30);
+
+        foreach (var pair in _tileHosts.Values)
+        {
+            pair.Card.Width = cardW;
+            pair.Card.Height = cardH;
+        }
     }
 
     private (int x, int y, int w, int h) GetBackgroundSourceScreenBounds()
@@ -860,6 +903,7 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
         {
+            UpdateMiniGridTileSizes();
             SyncAllViewportVisuals();
             AlignFocusedWindow();
         });
