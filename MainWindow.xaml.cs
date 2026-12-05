@@ -1074,6 +1074,56 @@ public partial class MainWindow : Window
         FooterStatusLbl.Text = $"Embedded {targets.Count} running window(s) back into Fleet.";
     }
 
+    private void CtxToggleAutoRestart_Click(object s, RoutedEventArgs e)
+        => ToggleAutoRestartForTargets(GetSelectedFleetInstances());
+
+    private void RowToggleAutoRestart_Click(object s, RoutedEventArgs e)
+    {
+        if (s is FrameworkElement fe && fe.DataContext is InstanceState inst)
+            ToggleAutoRestartForTargets(new List<InstanceState> { inst });
+    }
+
+    private void ToggleAutoRestartTelemetry_Click(object s, RoutedEventArgs e)
+        => ToggleAutoRestartForTargets(GetSelectedTelemetryInstances());
+
+    private void ToggleAutoRestartForTargets(List<InstanceState> targets)
+    {
+        if (targets.Count == 0)
+        {
+            FooterStatusLbl.Text = "Select one or more accounts first to toggle Watchdog Auto-Restart.";
+            return;
+        }
+        bool enable = !targets[0].AutoRestart;
+        foreach (var inst in targets)
+        {
+            var acc = _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == inst.AccountId);
+            if (acc != null) acc.AutoRestart = enable;
+            inst.AutoRestart = enable;
+            if (!enable) inst.DesiredRunning = false;
+            else if (inst.Pid > 0 && !inst.IsNormalWindow) inst.DesiredRunning = true;
+        }
+        _app.ConfigStore.Save();
+        FooterStatusLbl.Text = enable
+            ? $"{targets.Count} account(s) set to Watchdog Auto-Restart ON."
+            : $"{targets.Count} account(s) set to No Auto-Restart (Watchdog will never restart them).";
+    }
+
+    private void StartSelectedTelemetry_Click(object s, RoutedEventArgs e)
+    {
+        var targets = GetSelectedTelemetryInstances();
+        if (targets.Count == 0)
+        {
+            FooterStatusLbl.Text = "Select one or more rows in Telemetry first (Drag, Ctrl, or Shift).";
+            return;
+        }
+        FooterStatusLbl.Text = $"Starting {targets.Count} selected account(s)...";
+        _ = Task.Run(async () =>
+        {
+            foreach (var inst in targets.OrderBy(t => t.IsCleanIsolated))
+                await _app.InstanceManager.LaunchAccountAsync(inst.AccountId);
+        });
+    }
+
     private void CtxToggleAlwaysNormal_Click(object s, RoutedEventArgs e)
     {
         var targets = GetSelectedFleetInstances();

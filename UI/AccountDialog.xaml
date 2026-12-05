@@ -98,7 +98,8 @@
                 </Border>
 
                 <CheckBox x:Name="AutoStartCheck" Content="Auto-launch this account when Fleet Studio starts" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,6"/>
-                <CheckBox x:Name="AlwaysNormalCheck" Content="Always launch normally (Not Embedded — open as normal desktop window on startup)" Foreground="{DynamicResource TextSecondary}"/>
+                <CheckBox x:Name="AlwaysNormalCheck" Content="Always launch normally (Not Embedded — open as normal desktop window on startup)" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,6"/>
+                <CheckBox x:Name="AutoRestartCheck" Content="Watchdog Auto-Restart (auto-rejoin if crashed, disconnected, or frozen)" Foreground="{DynamicResource TextSecondary}"/>
             </StackPanel>
         </ScrollViewer>
 

@@ -242,6 +242,7 @@ public sealed class BridgeServer : IDisposable
                     focused = i.IsFocused,
                     normalWindow = i.IsNormalWindow,
                     alwaysNormalMode = i.EffectiveAlwaysNormal,
+                    autoRestart = i.AutoRestart,
                     desiredRunning = i.DesiredRunning,
                     executorMode = i.ExecutorMode.ToString(),
                     executorAllowed = !i.IsCleanIsolated,

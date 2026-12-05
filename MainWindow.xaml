@@ -237,6 +237,20 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="AutoRestartBtnStyle" TargetType="Button" BasedOn="{StaticResource SmallActionBtn}">
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Background" Value="#382B10"/>
+            <Setter Property="BorderBrush" Value="#735518"/>
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarning}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AutoRestart}" Value="True">
+                    <Setter Property="Background" Value="#143829"/>
+                    <Setter Property="BorderBrush" Value="#246B4C"/>
+                    <Setter Property="Foreground" Value="{DynamicResource StatusSuccess}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="MiniTileBorderStyle" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource BgCard}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
@@ -416,6 +430,7 @@
                                             <MenuItem Header="Embed Selected Window(s) Back in Fleet" Click="CtxEmbedWindow_Click"/>
                                             <Separator/>
                                             <MenuItem Header="Toggle Always Launch Normally (Selected Accounts)" Click="CtxToggleAlwaysNormal_Click"/>
+                                            <MenuItem Header="Toggle Watchdog Auto-Restart ON / OFF (Selected)" Click="CtxToggleAutoRestart_Click"/>
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
@@ -647,10 +662,16 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <DockPanel Margin="2,0,2,10">
-                                <TextBlock Text="DETAILED TELEMETRY, VERSIONS &amp; PROCESS CONTROLS (Drag, Ctrl, or Shift to Multi-Select)" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                <TextBlock Text="DETAILED TELEMETRY, WATCHDOG &amp; PROCESS CONTROLS (Drag, Ctrl, Shift)" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="Restart Selected" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Click="RestartSelectedTelemetry_Click"/>
-                                    <Button Content="Stop Selected" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusDanger}" BorderBrush="#6B252C" Background="#341519" Margin="0,0,6,0" Click="StopSelectedTelemetry_Click"/>
+                                    <Button Content="▶ Start Sel" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusSuccess}" BorderBrush="#246B4C" Background="#143829" Margin="0,0,6,0"
+                                            ToolTip="Launch selected accounts" Click="StartSelectedTelemetry_Click"/>
+                                    <Button Content="↻ Restart Sel" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"
+                                            ToolTip="Restart selected running instances" Click="RestartSelectedTelemetry_Click"/>
+                                    <Button Content="■ Stop Sel" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusDanger}" BorderBrush="#6B252C" Background="#341519" Margin="0,0,6,0"
+                                            ToolTip="Stop selected running instances" Click="StopSelectedTelemetry_Click"/>
+                                    <Button Content="🔁 Auto-Restart (Sel)" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"
+                                            ToolTip="Toggle Watchdog Auto-Restart ON / OFF for selected accounts" Click="ToggleAutoRestartTelemetry_Click"/>
                                     <Button Content="Start All Enabled" Style="{StaticResource PrimaryBtn}" Click="StartAll_Click"/>
                                 </StackPanel>
                             </DockPanel>
@@ -661,15 +682,17 @@
                                           SelectionMode="Extended" SelectionUnit="FullRow">
                                     <DataGrid.ContextMenu>
                                         <ContextMenu>
+                                            <MenuItem Header="Start Selected" Click="StartSelectedTelemetry_Click"/>
                                             <MenuItem Header="Restart Selected" Click="RestartSelectedTelemetry_Click"/>
                                             <MenuItem Header="Stop Selected" Click="StopSelectedTelemetry_Click"/>
                                             <Separator/>
+                                            <MenuItem Header="Toggle Watchdog Auto-Restart ON / OFF (Selected)" Click="ToggleAutoRestartTelemetry_Click"/>
                                             <MenuItem Header="Use Selected Window(s) Normally (Pop Out)" Click="CtxTelemetryNormalWindow_Click"/>
                                             <MenuItem Header="Embed Selected Window(s) Back in Fleet" Click="CtxTelemetryEmbedWindow_Click"/>
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="Account" Width="150" SortMemberPath="AccountName">
+                                    <DataGridTemplateColumn Header="Account" Width="135" SortMemberPath="AccountName">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -683,19 +706,36 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="62"/>
-                                    <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="74"/>
-                                    <DataGridTextColumn Header="Version" Binding="{Binding RobloxVersion}" Width="165"/>
-                                    <DataGridTemplateColumn Header="Executor" Width="122" SortMemberPath="ExecutorBadge">
+                                    <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="56"/>
+                                    <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="66"/>
+                                    <DataGridTextColumn Header="Version" Binding="{Binding RobloxVersion}" Width="145"/>
+                                    <DataGridTemplateColumn Header="Executor (Click)" Width="106" SortMemberPath="ExecutorBadge">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Button Content="{Binding ExecutorBadge}" Style="{StaticResource ExecutorBadgeBtnStyle}" Click="RowToggleExecutor_Click"/>
+                                                <Button Content="{Binding ExecutorBadge}" Style="{StaticResource ExecutorBadgeBtnStyle}" Click="RowToggleExecutor_Click"
+                                                        ToolTip="Click to toggle Executor Allowed / CLEAN (No Exec)"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="RAM" Binding="{Binding RamDisplay}" Width="68"/>
-                                    <DataGridTextColumn Header="CPU" Binding="{Binding CpuDisplay}" Width="58"/>
-                                    <DataGridTextColumn Header="PlaceId" Binding="{Binding PlaceDisplay}" Width="105"/>
+                                    <DataGridTemplateColumn Header="Restart (Click)" Width="92" SortMemberPath="AutoRestartBadge">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding AutoRestartBadge}" Style="{StaticResource AutoRestartBtnStyle}" Click="RowToggleAutoRestart_Click"
+                                                        ToolTip="Click to toggle Watchdog Auto-Restart ON / OFF for this account"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Window (Click)" Width="92" SortMemberPath="WindowModeBadge">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding WindowModeBadge}" Style="{StaticResource WindowModeBtnStyle}" Click="RowToggleAlwaysNormal_Click"
+                                                        ToolTip="Click to toggle Normal on Launch vs Embedded"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="RAM" Binding="{Binding RamDisplay}" Width="62"/>
+                                    <DataGridTextColumn Header="CPU" Binding="{Binding CpuDisplay}" Width="52"/>
+                                    <DataGridTextColumn Header="PlaceId" Binding="{Binding PlaceDisplay}" Width="96"/>
                                     <DataGridTemplateColumn Header="Status Details" Width="*">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -705,7 +745,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="Actions" Width="256">
+                                    <DataGridTemplateColumn Header="Actions" Width="232">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal">

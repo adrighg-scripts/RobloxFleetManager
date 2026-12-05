@@ -105,6 +105,9 @@ public static class Win32Interop
     public static extern bool IsIconic(nint hWnd);
 
     [DllImport("user32.dll")]
+    public static extern bool IsZoomed(nint hWnd);
+
+    [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(nint hWnd);
 
     [DllImport("user32.dll")]
@@ -303,7 +306,7 @@ public static class Win32Interop
     public static void PositionAsBackgroundSource(nint robloxHwnd, int x, int y, int width, int height, bool hideTaskbar)
     {
         if (robloxHwnd == 0 || !IsWindow(robloxHwnd)) return;
-        if (IsIconic(robloxHwnd)) ShowWindow(robloxHwnd, 9); // SW_RESTORE
+        if (IsIconic(robloxHwnd) || IsZoomed(robloxHwnd)) ShowWindow(robloxHwnd, 9); // SW_RESTORE
 
         // Restore standard overlapped frame if previously stripped during borderless Interactive Control
         nint st = GetWindowLongPtr(robloxHwnd, GWL_STYLE);
@@ -320,6 +323,24 @@ public static class Win32Interop
 
         SetWindowPos(robloxHwnd, HWND_BOTTOM, x, y, Math.Max(640, width), Math.Max(360, height),
             SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    public static void ParkStrayWindowsForProcess(int pid, int x, int y, int width, int height, bool hideTaskbar)
+    {
+        if (pid <= 0) return;
+        EnumWindows((hwnd, lParam) =>
+        {
+            _ = GetWindowThreadProcessId(hwnd, out uint wPid);
+            if ((int)wPid != pid || !IsWindowVisible(hwnd)) return true;
+
+            string cls = GetWindowClassName(hwnd);
+            if (cls == "WINDOWSCLIENT")
+            {
+                if (GetWindowRect(hwnd, out var r) && (r.Left > -4000 || r.Top > -4000 || IsZoomed(hwnd) || IsIconic(hwnd)))
+                    PositionAsBackgroundSource(hwnd, x, y, width, height, hideTaskbar);
+            }
+            return true;
+        }, 0);
     }
 
     /// <summary>

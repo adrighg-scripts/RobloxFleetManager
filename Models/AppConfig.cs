@@ -29,6 +29,7 @@ public sealed class AccountConfig
     public bool Enabled { get; set; } = true;
     public bool AutoStartOnLaunch { get; set; }
     public bool AlwaysNormalMode { get; set; }
+    public bool AutoRestart { get; set; } = true;
     public string GroupName { get; set; } = "Default";
     public string Notes { get; set; } = string.Empty;
 

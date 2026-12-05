@@ -217,6 +217,7 @@ public sealed class InstanceManager : IDisposable
                         GroupName = acc.GroupName,
                         AlwaysNormalMode = acc.AlwaysNormalMode,
                         GroupNormalMode = IsGroupNormalMode(acc.GroupName),
+                        AutoRestart = acc.AutoRestart,
                         PlaceId = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId
                     };
                     Instances.Add(inst);
@@ -232,6 +233,7 @@ public sealed class InstanceManager : IDisposable
                     inst.GroupName = acc.GroupName;
                     inst.AlwaysNormalMode = acc.AlwaysNormalMode;
                     inst.GroupNormalMode = IsGroupNormalMode(acc.GroupName);
+                    inst.AutoRestart = acc.AutoRestart;
                     if (inst.Pid == 0)
                         inst.PlaceId = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId;
                     inst.RefreshModeBadges();
@@ -270,7 +272,7 @@ public sealed class InstanceManager : IDisposable
         var inst = FindByAccountId(accountId);
         if (acc == null || inst == null) return false;
 
-        if (markDesired) inst.DesiredRunning = true;
+        if (markDesired) inst.DesiredRunning = acc.AutoRestart && !IsAccountAlwaysNormal(acc);
 
         if (!acc.IsCleanIsolated)
         {
@@ -513,6 +515,19 @@ public sealed class InstanceManager : IDisposable
                     WindowCaptured?.Invoke(inst);
                 });
 
+                // Keep guarding managed windows for 8s in case Roblox repositions/recreates its window after splash
+                var guardUntil = DateTime.UtcNow.AddSeconds(8);
+                while (!ct.IsCancellationRequested && DateTime.UtcNow < guardUntil && inst.Pid == pid)
+                {
+                    if (!inst.IsNormalWindow && FocusedAccountId != inst.AccountId)
+                    {
+                        var bounds = BackgroundSourceBoundsProvider?.Invoke() ?? (-16000, -16000, w, h);
+                        RunOnUi(() => Win32Interop.ParkStrayWindowsForProcess(
+                            pid, bounds.x, bounds.y, bounds.w, bounds.h,
+                            _configStore.Config.HideTaskbarButtons));
+                    }
+                    await Task.Delay(150, ct);
+                }
                 return;
             }
             tries++;
@@ -878,9 +893,11 @@ public sealed class InstanceManager : IDisposable
                         }
                         else if (!inst.IsNormalWindow && FocusedAccountId != inst.AccountId)
                         {
-                            // Self-heal if Roblox recreated or moved a managed background window back on-screen
-                            if (Win32Interop.GetWindowRect(inst.Hwnd, out var wr) && wr.Left > -4000)
-                                RunOnUi(() => ParkBehindApp(inst.Hwnd));
+                            // Self-heal if Roblox recreated, maximized, or moved ANY managed window back on-screen
+                            var bounds = BackgroundSourceBoundsProvider?.Invoke() ?? (-16000, -16000, 800, 450);
+                            RunOnUi(() => Win32Interop.ParkStrayWindowsForProcess(
+                                inst.Pid, bounds.x, bounds.y, bounds.w, bounds.h,
+                                _configStore.Config.HideTaskbarButtons));
                         }
 
                         if (uptimeSec >= 45 && inst.Status == InstanceRunStatus.InGame && !inst.IsFocused && !inst.IsNormalWindow &&

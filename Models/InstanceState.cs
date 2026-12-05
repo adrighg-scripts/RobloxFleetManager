@@ -52,6 +52,7 @@ public sealed class InstanceState : INotifyPropertyChanged
     private bool _alwaysNormalMode;
     private bool _groupNormalMode;
     private bool _isNormalWindow;
+    private bool _autoRestart = true;
 
     public required string AccountId { get; init; }
     public string AccountName
@@ -125,6 +126,16 @@ public sealed class InstanceState : INotifyPropertyChanged
                 RefreshNormalModeBadges();
         }
     }
+    public bool AutoRestart
+    {
+        get => _autoRestart;
+        set
+        {
+            if (SetField(ref _autoRestart, value))
+                OnPropertyChanged(nameof(AutoRestartBadge));
+        }
+    }
+    public string AutoRestartBadge => AutoRestart ? "Auto: ON" : "No Restart";
     public bool EffectiveAlwaysNormal => AlwaysNormalMode || GroupNormalMode;
     public string WindowModeBadge => IsNormalWindow
         ? "Normal Win"

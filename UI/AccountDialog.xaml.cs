@@ -36,6 +36,7 @@ public partial class AccountDialog : Window
                 Enabled = existing.Enabled,
                 AutoStartOnLaunch = existing.AutoStartOnLaunch,
                 AlwaysNormalMode = existing.AlwaysNormalMode,
+                AutoRestart = existing.AutoRestart,
                 GroupName = existing.GroupName,
                 Notes = existing.Notes
             }
@@ -51,6 +52,7 @@ public partial class AccountDialog : Window
         PrivateServerBox.Text = Result.PrivateServerUrl;
         AutoStartCheck.IsChecked = Result.AutoStartOnLaunch;
         AlwaysNormalCheck.IsChecked = Result.AlwaysNormalMode;
+        AutoRestartCheck.IsChecked = Result.AutoRestart;
 
         if (Result.ExecutorMode == ExecutorAccessMode.CleanNeverTouch)
             CleanExecRadio.IsChecked = true;
@@ -122,6 +124,7 @@ public partial class AccountDialog : Window
         Result.PrivateServerUrl = PrivateServerBox.Text.Trim();
         Result.AutoStartOnLaunch = AutoStartCheck.IsChecked == true;
         Result.AlwaysNormalMode = AlwaysNormalCheck.IsChecked == true;
+        Result.AutoRestart = AutoRestartCheck.IsChecked == true;
         Result.ExecutorMode = CleanExecRadio.IsChecked == true
             ? ExecutorAccessMode.CleanNeverTouch
             : ExecutorAccessMode.AllowExecutor;

@@ -129,7 +129,7 @@ public sealed class WatchdogService : IDisposable
         int softGrace = Math.Max(5, _configStore.Config.SoftReconnectGraceSeconds);
         foreach (var inst in _manager.Instances.ToList())
         {
-            if (!inst.DesiredRunning || inst.IsNormalWindow) continue;
+            if (!inst.DesiredRunning || inst.IsNormalWindow || !inst.AutoRestart) continue;
 
             if (inst.Pid <= 0)
             {
@@ -170,7 +170,7 @@ public sealed class WatchdogService : IDisposable
 
         foreach (var inst in _manager.Instances.ToList())
         {
-            if (!inst.DesiredRunning || inst.IsNormalWindow) continue;
+            if (!inst.DesiredRunning || inst.IsNormalWindow || !inst.AutoRestart) continue;
             if (inst.Status is InstanceRunStatus.Starting or InstanceRunStatus.Queued or InstanceRunStatus.Restarting)
                 continue;
 
