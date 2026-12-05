@@ -456,7 +456,7 @@ public static class Win32Interop
         [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
     }
 
-    [Guid("0BD7A1BE-7A1A-44DB-8397-CC539238725E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceCollection
     {
         [PreserveSig] int GetCount(out uint count);
