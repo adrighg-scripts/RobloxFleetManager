@@ -131,7 +131,7 @@ public sealed class InstanceState : INotifyPropertyChanged
         : (EffectiveAlwaysNormal ? (AlwaysNormalMode ? "Always Norm" : "Grp Norm") : "Managed");
     public string NormalButtonText => IsNormalWindow ? "Embed" : "Normal";
 
-    public int Pid { get => _pid; set { if (SetField(ref _pid, value)) OnPropertyChanged(nameof(PidDisplay)); } }
+    public int Pid { get => _pid; set { if (SetField(ref _pid, value)) { OnPropertyChanged(nameof(PidDisplay)); OnPropertyChanged(nameof(IsRunning)); RefreshStateCategories(); } } }
     public nint Hwnd { get => _hwnd; set => SetField(ref _hwnd, value); }
     public InstanceRunStatus Status
     {
@@ -141,6 +141,7 @@ public sealed class InstanceState : INotifyPropertyChanged
             if (SetField(ref _status, value))
             {
                 OnPropertyChanged(nameof(StatusDisplay));
+                RefreshStateCategories();
             }
         }
     }
@@ -158,7 +159,10 @@ public sealed class InstanceState : INotifyPropertyChanged
         set
         {
             if (SetField(ref _executorConnected, value))
+            {
                 OnPropertyChanged(nameof(ExecutorBadge));
+                OnPropertyChanged(nameof(ExecutorCategory));
+            }
         }
     }
     public bool IsFocused { get => _isFocused; set => SetField(ref _isFocused, value); }
@@ -180,6 +184,21 @@ public sealed class InstanceState : INotifyPropertyChanged
     public bool SoftReconnectAttempted { get; set; }
 
     public bool IsCleanIsolated => ExecutorMode == ExecutorAccessMode.CleanNeverTouch;
+    public bool IsRunning => Pid > 0;
+    public string StatusCategory => Status switch
+    {
+        InstanceRunStatus.InGame => "Online",
+        InstanceRunStatus.Starting or InstanceRunStatus.Joining or InstanceRunStatus.Queued or InstanceRunStatus.Restarting => "Busy",
+        InstanceRunStatus.Disconnected or InstanceRunStatus.HomeStuck or InstanceRunStatus.Error => "Error",
+        InstanceRunStatus.WaitingForInternet => "Net",
+        _ => "Stopped"
+    };
+    public string ExecutorCategory => IsCleanIsolated
+        ? "Clean"
+        : (ExecutorConnected ? "Connected" : (Pid > 0 ? "Waiting" : "Allowed"));
+    public string WindowModeCategory => IsNormalWindow
+        ? "LiveNormal"
+        : (EffectiveAlwaysNormal ? "AlwaysNormal" : "Managed");
     public string PidDisplay => Pid > 0 ? Pid.ToString() : "-";
     public string RamDisplay => RamMb > 0 ? $"{RamMb:F0} MB" : "-";
     public string CpuDisplay => Pid > 0 ? $"{CpuPercent:F1}%" : "-";
@@ -215,6 +234,7 @@ public sealed class InstanceState : INotifyPropertyChanged
     {
         OnPropertyChanged(nameof(IsCleanIsolated));
         OnPropertyChanged(nameof(ExecutorBadge));
+        OnPropertyChanged(nameof(ExecutorCategory));
         RefreshNormalModeBadges();
     }
 
@@ -223,5 +243,14 @@ public sealed class InstanceState : INotifyPropertyChanged
         OnPropertyChanged(nameof(EffectiveAlwaysNormal));
         OnPropertyChanged(nameof(WindowModeBadge));
         OnPropertyChanged(nameof(NormalButtonText));
+        OnPropertyChanged(nameof(WindowModeCategory));
+    }
+
+    private void RefreshStateCategories()
+    {
+        OnPropertyChanged(nameof(StatusCategory));
+        OnPropertyChanged(nameof(ExecutorCategory));
+        OnPropertyChanged(nameof(ExecutorBadge));
+        OnPropertyChanged(nameof(WindowModeCategory));
     }
 }

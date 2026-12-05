@@ -374,6 +374,7 @@ public partial class MainWindow : Window
         int running = _app.InstanceManager.RunningCount;
         int total = _app.InstanceManager.Instances.Count;
         SideRunningLbl.Text = $"Running: {running} / {total}";
+        SideRunningLbl.Foreground = (Brush)Application.Current.Resources[running > 0 ? "StatusSuccess" : "TextMuted"];
         SideRamLbl.Text = $"Total RAM: {_app.InstanceManager.TotalRamMb:F0} MB";
         SideCpuLbl.Text = $"Total CPU: {_app.InstanceManager.TotalCpuPercent:F1}%";
         PotassiumView.RefreshStatusAndTargets();
@@ -427,19 +428,25 @@ public partial class MainWindow : Window
             {
                 Width = tileW,
                 Height = tileH,
-                Margin = new Thickness(4),
-                CornerRadius = new CornerRadius(7),
-                BorderThickness = new Thickness(1)
+                DataContext = inst,
+                Style = (Style)FindResource("MiniTileBorderStyle")
             };
-            card.SetResourceReference(Border.BackgroundProperty, "BgCard");
-            card.SetResourceReference(Border.BorderBrushProperty, "BorderColor");
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            // Mini-Tile Header (Account, PID, Clean badge, Enlarge button)
-            var hdr = new DockPanel { Margin = new Thickness(6, 2, 6, 2) };
+            // Mini-Tile Header (Status dot, Account, Clean badge, Normal/Embed, Enlarge)
+            var hdr = new DockPanel { Margin = new Thickness(7, 2, 6, 2) };
+            var statusDot = new System.Windows.Shapes.Ellipse
+            {
+                DataContext = inst,
+                Style = (Style)FindResource("StatusDotStyle"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            DockPanel.SetDock(statusDot, Dock.Left);
+
             var title = new TextBlock
             {
                 FontSize = 11,
@@ -462,8 +469,9 @@ public partial class MainWindow : Window
 
             var normalBtn = new Button
             {
-                Style = (Style)Application.Current.Resources["SmallActionBtn"],
-                Padding = new Thickness(5, 2, 5, 2),
+                DataContext = inst,
+                Style = (Style)FindResource("NormalToggleBtnStyle"),
+                Padding = new Thickness(6, 2, 6, 2),
                 FontSize = 9.5,
                 Margin = new Thickness(0, 0, 4, 0),
                 Tag = inst.AccountId,
@@ -501,20 +509,29 @@ public partial class MainWindow : Window
             };
             DockPanel.SetDock(focusBtn, Dock.Right);
 
-            var cleanTag = new TextBlock
+            var cleanTag = new Border
             {
-                Text = inst.IsCleanIsolated ? "CLEAN " : "",
-                FontSize = 9.5,
-                FontWeight = FontWeights.Bold,
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(5, 1, 5, 1),
+                Margin = new Thickness(4, 0, 4, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(4, 0, 4, 0)
+                Visibility = inst.IsCleanIsolated ? Visibility.Visible : Visibility.Collapsed
             };
-            cleanTag.SetResourceReference(TextBlock.ForegroundProperty, "StatusSuccess");
+            cleanTag.SetResourceReference(Border.BackgroundProperty, "CleanBadgeBg");
+            var cleanTxt = new TextBlock
+            {
+                Text = "CLEAN",
+                FontSize = 9,
+                FontWeight = FontWeights.Bold
+            };
+            cleanTxt.SetResourceReference(TextBlock.ForegroundProperty, "CleanBadgeFg");
+            cleanTag.Child = cleanTxt;
             DockPanel.SetDock(cleanTag, Dock.Right);
 
             hdr.Children.Add(focusBtn);
             hdr.Children.Add(normalBtn);
             hdr.Children.Add(cleanTag);
+            hdr.Children.Add(statusDot);
             hdr.Children.Add(title);
             Grid.SetRow(hdr, 0);
             grid.Children.Add(hdr);

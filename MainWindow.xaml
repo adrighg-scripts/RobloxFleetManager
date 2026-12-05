@@ -90,6 +90,174 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Semantic Color Indicators (Online / Busy / Error / Clean / Normal Window / Stop) -->
+        <Style x:Key="StatusDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Fill" Value="{DynamicResource TextMuted}"/>
+            <Setter Property="Opacity" Value="0.45"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Online">
+                    <Setter Property="Fill" Value="{DynamicResource StatusSuccess}"/>
+                    <Setter Property="Opacity" Value="1"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Busy">
+                    <Setter Property="Fill" Value="{DynamicResource StatusWarning}"/>
+                    <Setter Property="Opacity" Value="1"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Error">
+                    <Setter Property="Fill" Value="{DynamicResource StatusDanger}"/>
+                    <Setter Property="Opacity" Value="1"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Net">
+                    <Setter Property="Fill" Value="#38BDF8"/>
+                    <Setter Property="Opacity" Value="1"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StatusPillBorderStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Background" Value="{DynamicResource BgCard}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Online">
+                    <Setter Property="Background" Value="#143829"/>
+                    <Setter Property="BorderBrush" Value="#246B4C"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Busy">
+                    <Setter Property="Background" Value="#382B10"/>
+                    <Setter Property="BorderBrush" Value="#735518"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Error">
+                    <Setter Property="Background" Value="#3D161A"/>
+                    <Setter Property="BorderBrush" Value="#7F262E"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Net">
+                    <Setter Property="Background" Value="#122D45"/>
+                    <Setter Property="BorderBrush" Value="#275B87"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StatusPillTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Online">
+                    <Setter Property="Foreground" Value="{DynamicResource StatusSuccess}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Busy">
+                    <Setter Property="Foreground" Value="{DynamicResource StatusWarning}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Error">
+                    <Setter Property="Foreground" Value="{DynamicResource StatusDanger}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Net">
+                    <Setter Property="Foreground" Value="#60A5FA"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ExecutorBadgeBtnStyle" TargetType="Button" BasedOn="{StaticResource SmallActionBtn}">
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ExecutorCategory}" Value="Connected">
+                    <Setter Property="Background" Value="#143829"/>
+                    <Setter Property="BorderBrush" Value="#246B4C"/>
+                    <Setter Property="Foreground" Value="{DynamicResource StatusSuccess}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ExecutorCategory}" Value="Waiting">
+                    <Setter Property="Background" Value="#382B10"/>
+                    <Setter Property="BorderBrush" Value="#735518"/>
+                    <Setter Property="Foreground" Value="{DynamicResource StatusWarning}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ExecutorCategory}" Value="Clean">
+                    <Setter Property="Background" Value="{DynamicResource CleanBadgeBg}"/>
+                    <Setter Property="BorderBrush" Value="#1F594A"/>
+                    <Setter Property="Foreground" Value="{DynamicResource CleanBadgeFg}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WindowModeBtnStyle" TargetType="Button" BasedOn="{StaticResource SmallActionBtn}">
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding WindowModeCategory}" Value="LiveNormal">
+                    <Setter Property="Background" Value="#132E4A"/>
+                    <Setter Property="BorderBrush" Value="#2563EB"/>
+                    <Setter Property="Foreground" Value="#60A5FA"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding WindowModeCategory}" Value="AlwaysNormal">
+                    <Setter Property="Background" Value="#251E45"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentHoverColor}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="NormalToggleBtnStyle" TargetType="Button" BasedOn="{StaticResource SmallActionBtn}">
+            <Setter Property="Padding" Value="6,2"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsNormalWindow}" Value="True">
+                    <Setter Property="Background" Value="#132E4A"/>
+                    <Setter Property="BorderBrush" Value="#2563EB"/>
+                    <Setter Property="Foreground" Value="#60A5FA"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FocusToggleBtnStyle" TargetType="Button" BasedOn="{StaticResource SmallActionBtn}">
+            <Setter Property="Padding" Value="6,2"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFocused}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentColor}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextColor}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StopActionBtnStyle" TargetType="Button" BasedOn="{StaticResource SmallActionBtn}">
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                    <Setter Property="Background" Value="#341519"/>
+                    <Setter Property="BorderBrush" Value="#6B252C"/>
+                    <Setter Property="Foreground" Value="{DynamicResource StatusDanger}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="MiniTileBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BgCard}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Margin" Value="4"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Online">
+                    <Setter Property="BorderBrush" Value="#246B4C"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Busy">
+                    <Setter Property="BorderBrush" Value="#735518"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusCategory}" Value="Error">
+                    <Setter Property="BorderBrush" Value="#8A2B33"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsNormalWindow}" Value="True">
+                    <Setter Property="BorderBrush" Value="#2563EB"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid Background="{DynamicResource BgWindow}">
@@ -209,7 +377,7 @@
                                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Button Content="Trim RAM" Style="{StaticResource SmallActionBtn}" Margin="0,0,6,0" Click="TrimAllRam_Click"/>
-                                    <Button Content="Stop All" Style="{StaticResource SmallActionBtn}" Click="StopAll_Click"/>
+                                    <Button Content="Stop All" Style="{StaticResource SmallActionBtn}" Foreground="{DynamicResource StatusDanger}" BorderBrush="#6B252C" Background="#341519" Click="StopAll_Click"/>
                                 </StackPanel>
                             </DockPanel>
 
@@ -251,27 +419,38 @@
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="Username" Width="120" SortMemberPath="AccountName">
+                                        <DataGridTemplateColumn Header="Username" Width="134" SortMemberPath="AccountName">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <Button Content="{Binding VisibleAccountName}"
-                                                            Style="{StaticResource RevealNameBtn}"
-                                                            IsHitTestVisible="{Binding HideUsernames}"
-                                                            Click="RevealAccountName_Click"
-                                                            ToolTip="Click to reveal / hide account name"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Ellipse Style="{StaticResource StatusDotStyle}" Margin="0,0,7,0"/>
+                                                        <Button Content="{Binding VisibleAccountName}"
+                                                                Style="{StaticResource RevealNameBtn}"
+                                                                IsHitTestVisible="{Binding HideUsernames}"
+                                                                Click="RevealAccountName_Click"
+                                                                ToolTip="Click to reveal / hide account name"/>
+                                                    </StackPanel>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="68"/>
-                                        <DataGridTextColumn Header="Alias" Binding="{Binding Alias}" Width="70"/>
-                                        <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="50"/>
-                                        <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="60"/>
-                                        <DataGridTextColumn Header="Status" Binding="{Binding StatusDisplay}" Width="70"/>
+                                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="66"/>
+                                        <DataGridTextColumn Header="Alias" Binding="{Binding Alias}" Width="68"/>
+                                        <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="48"/>
+                                        <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="58"/>
+                                        <DataGridTemplateColumn Header="Status" Width="88" SortMemberPath="StatusDisplay">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border Style="{StaticResource StatusPillBorderStyle}">
+                                                        <TextBlock Text="{Binding StatusDisplay}" Style="{StaticResource StatusPillTextStyle}"/>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTemplateColumn Header="Executor (Click)" Width="106">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <Button Content="{Binding ExecutorBadge}" Style="{StaticResource SmallActionBtn}"
-                                                            Padding="6,2" Click="RowToggleExecutor_Click"
+                                                    <Button Content="{Binding ExecutorBadge}" Style="{StaticResource ExecutorBadgeBtnStyle}"
+                                                            Click="RowToggleExecutor_Click"
                                                             ToolTip="Click to toggle Executor contact ON / OFF (CLEAN)"/>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
@@ -279,21 +458,21 @@
                                         <DataGridTemplateColumn Header="Start (Click)" Width="86" SortMemberPath="WindowModeBadge">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <Button Content="{Binding WindowModeBadge}" Style="{StaticResource SmallActionBtn}"
-                                                            Padding="6,2" Click="RowToggleAlwaysNormal_Click"
+                                                    <Button Content="{Binding WindowModeBadge}" Style="{StaticResource WindowModeBtnStyle}"
+                                                            Click="RowToggleAlwaysNormal_Click"
                                                             ToolTip="Click to toggle Always Launch Normally for this account"/>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Quick" Width="148">
+                                        <DataGridTemplateColumn Header="Quick" Width="150">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Button Content="Focus" Style="{StaticResource SmallActionBtn}" Padding="6,2" Margin="0,0,4,0" Click="RowFocus_Click"/>
-                                                        <Button Content="{Binding NormalButtonText}" Style="{StaticResource SmallActionBtn}" Padding="6,2" Margin="0,0,4,0"
+                                                        <Button Content="Focus" Style="{StaticResource FocusToggleBtnStyle}" Margin="0,0,4,0" Click="RowFocus_Click"/>
+                                                        <Button Content="{Binding NormalButtonText}" Style="{StaticResource NormalToggleBtnStyle}" Margin="0,0,4,0"
                                                                 Click="RowToggleNormalWindow_Click"
                                                                 ToolTip="Use running window normally on desktop (or Embed back)"/>
-                                                        <Button Content="Stop" Style="{StaticResource SmallActionBtn}" Padding="6,2" Click="RowStop_Click"/>
+                                                        <Button Content="Stop" Style="{StaticResource StopActionBtnStyle}" Click="RowStop_Click"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
@@ -469,7 +648,7 @@
                                 <TextBlock Text="DETAILED TELEMETRY, VERSIONS &amp; PROCESS CONTROLS (Drag, Ctrl, or Shift to Multi-Select)" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Button Content="Restart Selected" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Click="RestartSelectedTelemetry_Click"/>
-                                    <Button Content="Stop Selected" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Click="StopSelectedTelemetry_Click"/>
+                                    <Button Content="Stop Selected" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusDanger}" BorderBrush="#6B252C" Background="#341519" Margin="0,0,6,0" Click="StopSelectedTelemetry_Click"/>
                                     <Button Content="Start All Enabled" Style="{StaticResource PrimaryBtn}" Click="StartAll_Click"/>
                                 </StackPanel>
                             </DockPanel>
@@ -488,33 +667,50 @@
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="Account" Width="140" SortMemberPath="AccountName">
+                                    <DataGridTemplateColumn Header="Account" Width="150" SortMemberPath="AccountName">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Button Content="{Binding VisibleAccountName}"
-                                                        Style="{StaticResource RevealNameBtn}"
-                                                        IsHitTestVisible="{Binding HideUsernames}"
-                                                        Click="RevealAccountName_Click"
-                                                        ToolTip="Click to reveal / hide account name"/>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Ellipse Style="{StaticResource StatusDotStyle}" Margin="0,0,7,0"/>
+                                                    <Button Content="{Binding VisibleAccountName}"
+                                                            Style="{StaticResource RevealNameBtn}"
+                                                            IsHitTestVisible="{Binding HideUsernames}"
+                                                            Click="RevealAccountName_Click"
+                                                            ToolTip="Click to reveal / hide account name"/>
+                                                </StackPanel>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="65"/>
-                                    <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="78"/>
-                                    <DataGridTextColumn Header="Version" Binding="{Binding RobloxVersion}" Width="170"/>
-                                    <DataGridTextColumn Header="Executor" Binding="{Binding ExecutorBadge}" Width="120"/>
-                                    <DataGridTextColumn Header="RAM" Binding="{Binding RamDisplay}" Width="72"/>
-                                    <DataGridTextColumn Header="CPU" Binding="{Binding CpuDisplay}" Width="62"/>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="62"/>
+                                    <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="74"/>
+                                    <DataGridTextColumn Header="Version" Binding="{Binding RobloxVersion}" Width="165"/>
+                                    <DataGridTemplateColumn Header="Executor" Width="122" SortMemberPath="ExecutorBadge">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding ExecutorBadge}" Style="{StaticResource ExecutorBadgeBtnStyle}" Click="RowToggleExecutor_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="RAM" Binding="{Binding RamDisplay}" Width="68"/>
+                                    <DataGridTextColumn Header="CPU" Binding="{Binding CpuDisplay}" Width="58"/>
                                     <DataGridTextColumn Header="PlaceId" Binding="{Binding PlaceDisplay}" Width="105"/>
-                                    <DataGridTextColumn Header="Status Details" Binding="{Binding StatusDetail}" Width="*"/>
+                                    <DataGridTemplateColumn Header="Status Details" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource StatusPillBorderStyle}">
+                                                    <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource StatusPillTextStyle}" TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTemplateColumn Header="Actions" Width="245">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Button Content="Focus" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" Click="RowFocus_Click"/>
-                                                    <Button Content="{Binding NormalButtonText}" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" Click="RowToggleNormalWindow_Click"/>
+                                                    <Button Content="Focus" Style="{StaticResource FocusToggleBtnStyle}" Margin="0,0,4,0" Click="RowFocus_Click"/>
+                                                    <Button Content="{Binding NormalButtonText}" Style="{StaticResource NormalToggleBtnStyle}" Margin="0,0,4,0" Click="RowToggleNormalWindow_Click"/>
                                                     <Button Content="Restart" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" Click="RowRestart_Click"/>
-                                                    <Button Content="Stop" Style="{StaticResource SmallActionBtn}" Click="RowStop_Click"/>
+                                                    <Button Content="Stop" Style="{StaticResource StopActionBtnStyle}" Click="RowStop_Click"/>
                                                 </StackPanel>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
