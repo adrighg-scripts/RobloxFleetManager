@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, (Border Card, EmbeddedRobloxHost Host)> _tileHosts = new();
     private bool _isInitializingUi = true;
     private bool _isSyncingRightPanel;
+    private bool _rightPanelEditedByUser;
     private bool _isClosingPromptOpen;
     private nint _lastFocusedHwnd;
     private double _lastMiniViewportWidth;
@@ -1407,6 +1408,7 @@ public partial class MainWindow : Window
             JoinPlaceIdBox.Text = placeId.ToString();
             JoinJobIdBox.Text = jobId ?? "";
             _isSyncingRightPanel = false;
+            _rightPanelEditedByUser = true;
 
             ApplyRightPanelPlaceToScope(placeId, jobId ?? "", updatePlace: true, updateJob: true);
             RefreshSavedPlacePresets();
@@ -1532,24 +1534,52 @@ public partial class MainWindow : Window
     {
         if (_isInitializingUi || _isSyncingRightPanel || JoinPlaceIdBox == null) return;
         _isSyncingRightPanel = true;
+        _rightPanelEditedByUser = false;
         try
         {
             var selected = GetSelectedFleetInstances();
             var cfg = _app.ConfigStore.Config;
             long displayPlace = cfg.DefaultPlaceId;
             string displayJob = cfg.LastJoinJobId;
+            bool isMixedPlaces = false;
 
             if (selected.Count > 0)
             {
-                var acc = cfg.Accounts.FirstOrDefault(a => a.Id == selected[0].AccountId);
-                if (acc != null)
+                var accs = selected
+                    .Select(s => cfg.Accounts.FirstOrDefault(a => a.Id == s.AccountId))
+                    .Where(a => a != null)
+                    .Cast<AccountConfig>()
+                    .ToList();
+
+                var distinctPlaces = accs
+                    .Select(a => a.TargetPlaceId > 0 ? a.TargetPlaceId : cfg.DefaultPlaceId)
+                    .Distinct()
+                    .ToList();
+
+                var distinctJobs = accs
+                    .Select(a => a.TargetPlaceId > 0
+                        ? (a.TargetJobId ?? "")
+                        : (!string.IsNullOrEmpty(a.TargetJobId) ? a.TargetJobId : (cfg.LastJoinJobId ?? "")))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (distinctPlaces.Count == 1)
                 {
-                    displayPlace = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : cfg.DefaultPlaceId;
-                    displayJob = acc.TargetPlaceId > 0 ? acc.TargetJobId : (!string.IsNullOrEmpty(acc.TargetJobId) ? acc.TargetJobId : cfg.LastJoinJobId);
+                    displayPlace = distinctPlaces[0];
+                    displayJob = distinctJobs.Count == 1 ? distinctJobs[0] : "";
                 }
+                else
+                {
+                    isMixedPlaces = true;
+                    displayPlace = 0;
+                    displayJob = "";
+                }
+
                 RightScopeLbl.Text = selected.Count == 1
                     ? $"Applies to: {selected[0].VisibleAccountName} (Selected)"
-                    : $"Applies to: {selected.Count} Selected Account(s)";
+                    : (isMixedPlaces
+                        ? $"Applies to: {selected.Count} Selected (Each own game)"
+                        : $"Applies to: {selected.Count} Selected Account(s)");
                 RightScopeLbl.Foreground = (Brush)Application.Current.Resources["AccentHoverColor"];
                 RightScopeBorder.BorderBrush = (Brush)Application.Current.Resources["AccentColor"];
                 JoinServerBtn.Content = selected.Count == 1 ? "Join Server (1 Selected)" : $"Join Server ({selected.Count} Selected)";
@@ -1567,7 +1597,10 @@ public partial class MainWindow : Window
 
             JoinPlaceIdBox.Text = displayPlace > 0 ? displayPlace.ToString() : "";
             JoinJobIdBox.Text = displayJob ?? "";
-            _ = UpdatePlaceTitleAsync(displayPlace);
+            if (isMixedPlaces)
+                PlaceTitleLbl.Text = "Mixed Games (Per-Account)";
+            else
+                _ = UpdatePlaceTitleAsync(displayPlace);
         }
         finally
         {
@@ -1630,14 +1663,27 @@ public partial class MainWindow : Window
         _ = long.TryParse(JoinPlaceIdBox.Text.Trim(), out long placeId);
         string jobId = JoinJobIdBox.Text.Trim();
 
-        ApplyRightPanelPlaceToScope(placeId, jobId, updatePlace: placeId > 0, updateJob: true);
-        if (placeId > 0) _ = UpdatePlaceTitleAsync(placeId);
+        // Only force-override every target with the right-bar Place/Job if the user actually set a Place/Job there
+        // or all selected accounts already share one PlaceId. Otherwise launch each account into its own assigned game.
+        bool forceExplicitTarget = _rightPanelEditedByUser || placeId > 0;
+        if (_rightPanelEditedByUser)
+        {
+            ApplyRightPanelPlaceToScope(placeId, jobId, updatePlace: placeId > 0, updateJob: true);
+            if (placeId > 0) _ = UpdatePlaceTitleAsync(placeId);
+            _rightPanelEditedByUser = false;
+        }
 
-        FooterStatusLbl.Text = $"Joining Place {placeId}{(string.IsNullOrEmpty(jobId) ? "" : " (Job " + jobId + ")")} with {targets.Count} account(s) ({GetScopeSummaryText()})...";
+        long overridePlace = forceExplicitTarget && placeId > 0 ? placeId : 0;
+        string? overrideJob = forceExplicitTarget ? jobId : null;
+
+        FooterStatusLbl.Text = overridePlace > 0
+            ? $"Joining Place {overridePlace}{(string.IsNullOrEmpty(jobId) ? "" : " (Job " + jobId + ")")} with {targets.Count} account(s) ({GetScopeSummaryText()})..."
+            : $"Launching {targets.Count} account(s) into their configured games ({GetScopeSummaryText()})...";
+
         _ = Task.Run(async () =>
         {
             foreach (var inst in targets.OrderBy(t => t.IsCleanIsolated))
-                await _app.InstanceManager.LaunchAccountAsync(inst.AccountId, placeId, jobId);
+                await _app.InstanceManager.LaunchAccountAsync(inst.AccountId, overridePlace, overrideJob);
         });
     }
 
@@ -1939,6 +1985,7 @@ public partial class MainWindow : Window
         _isSyncingRightPanel = true;
         JoinJobIdBox.Text = string.Empty;
         _isSyncingRightPanel = false;
+        _rightPanelEditedByUser = true;
         ApplyRightPanelPlaceToScope(0, string.Empty, updatePlace: false, updateJob: true);
         FooterStatusLbl.Text = $"Cleared Job ID ({GetScopeSummaryText()}).";
     }
@@ -1948,6 +1995,7 @@ public partial class MainWindow : Window
         if (_isInitializingUi || _isSyncingRightPanel) return;
         if (long.TryParse(JoinPlaceIdBox.Text.Trim(), out long p))
         {
+            _rightPanelEditedByUser = true;
             ApplyRightPanelPlaceToScope(p, string.Empty, updatePlace: true, updateJob: false);
             _ = UpdatePlaceTitleAsync(p);
             FooterStatusLbl.Text = $"Updated Place ID {p} ({GetScopeSummaryText()}).";
@@ -1957,6 +2005,7 @@ public partial class MainWindow : Window
     private void JoinJobIdBox_LostFocus(object s, RoutedEventArgs e)
     {
         if (_isInitializingUi || _isSyncingRightPanel) return;
+        _rightPanelEditedByUser = true;
         ApplyRightPanelPlaceToScope(0, JoinJobIdBox.Text.Trim(), updatePlace: false, updateJob: true);
         FooterStatusLbl.Text = $"Updated Job ID ({GetScopeSummaryText()}).";
     }
@@ -2010,6 +2059,7 @@ public partial class MainWindow : Window
             JoinPlaceIdBox.Text = list[idx].PlaceId.ToString();
             PlaceTitleLbl.Text = list[idx].Name;
             _isSyncingRightPanel = false;
+            _rightPanelEditedByUser = true;
             ApplyRightPanelPlaceToScope(list[idx].PlaceId, string.Empty, updatePlace: true, updateJob: false);
             FooterStatusLbl.Text = $"Selected preset '{list[idx].Name}' ({GetScopeSummaryText()}).";
         }
