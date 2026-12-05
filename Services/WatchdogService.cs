@@ -18,6 +18,7 @@ public sealed class WatchdogService : IDisposable
 
     public bool IsInternetOnline { get; private set; } = true;
     private bool _wasOffline;
+    private int _consecutiveNetFails;
 
     public event Action<bool>? InternetStatusChanged;
 
@@ -44,16 +45,24 @@ public sealed class WatchdogService : IDisposable
             "https://1.1.1.1/cdn-cgi/trace",
             "https://users.roblox.com/"
         };
-        foreach (string url in endpoints)
+        try
         {
-            try
+            var tasks = endpoints.Select(async url =>
             {
-                using var res = await _netCheckHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, _cts.Token);
-                if ((int)res.StatusCode is >= 200 and < 500)
-                    return true;
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                cts.CancelAfter(TimeSpan.FromSeconds(5));
+                using var res = await _netCheckHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                return (int)res.StatusCode is >= 200 and < 500;
+            }).ToList();
+
+            while (tasks.Count > 0)
+            {
+                var done = await Task.WhenAny(tasks);
+                tasks.Remove(done);
+                try { if (await done) return true; } catch { }
             }
-            catch { }
         }
+        catch { }
         return false;
     }
 
@@ -63,7 +72,14 @@ public sealed class WatchdogService : IDisposable
         {
             try
             {
-                bool online = await CheckInternetAsync();
+                bool probeOk = await CheckInternetAsync();
+                if (probeOk)
+                    _consecutiveNetFails = 0;
+                else
+                    _consecutiveNetFails++;
+
+                // Require 3 consecutive failed checks (~12s+) before declaring an outage so brief hiccups never mass-restart
+                bool online = probeOk || _consecutiveNetFails < 3;
                 if (online != IsInternetOnline)
                 {
                     IsInternetOnline = online;
@@ -123,6 +139,14 @@ public sealed class WatchdogService : IDisposable
 
             if (!inst.IsCleanIsolated && inst.ExecutorConnected)
             {
+                // Do not yank healthy non-error in-game clients back with teleport unless an error/disconnect actually occurred
+                bool hasError = !string.IsNullOrEmpty(inst.LastErrorCode);
+                bool stale = !inst.LastHeartbeatUtc.HasValue || (DateTime.UtcNow - inst.LastHeartbeatUtc.Value).TotalSeconds > 20;
+                if (inst.IsInGameReported && !hasError && !stale)
+                {
+                    inst.OutageDetectedUtc = null;
+                    continue;
+                }
                 var acc = _configStore.Config.Accounts.FirstOrDefault(a => a.Id == inst.AccountId);
                 long targetPlace = (acc?.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId);
                 inst.Status = InstanceRunStatus.Joining;
@@ -180,7 +204,8 @@ public sealed class WatchdogService : IDisposable
                 if (inst.ExecutorConnected && inst.LastHeartbeatUtc.HasValue)
                 {
                     double staleSec = (now - inst.LastHeartbeatUtc.Value).TotalSeconds;
-                    if (staleSec > _configStore.Config.HeartbeatTimeoutSeconds)
+                    int hbLimit = Math.Max(90, _configStore.Config.HeartbeatTimeoutSeconds);
+                    if (staleSec > hbLimit)
                     {
                         await _manager.RestartInstanceAsync(inst.AccountId, $"Heartbeat froze ({staleSec:F0}s)");
                         continue;

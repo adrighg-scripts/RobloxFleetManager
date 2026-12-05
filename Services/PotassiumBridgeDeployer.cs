@@ -140,53 +140,60 @@ end)
 
 task.spawn(function()
     while true do
-        local reply = postJson("/bridge/heartbeat", {
-            userId = lp.UserId,
-            username = lp.Name,
-            placeId = game.PlaceId,
-            jobId = game.JobId,
-            inGame = (game.PlaceId > 0 and #lp.Name > 0),
-            isHomeApp = (game.PlaceId == 0),
-            errorCode = lastErrorCode
-        })
+        local okLoop, stopLoop = pcall(function()
+            local reply = postJson("/bridge/heartbeat", {
+                userId = lp.UserId,
+                username = lp.Name,
+                placeId = game.PlaceId,
+                jobId = game.JobId,
+                inGame = (game.PlaceId > 0 and #lp.Name > 0),
+                isHomeApp = (game.PlaceId == 0),
+                errorCode = lastErrorCode
+            })
 
-        if reply and reply.isolated == true then
-            -- Immediately cease all activity if user switched account to Clean mode
-            if getgenv then getgenv().__RFM_BRIDGE_RUNNING = false end
-            return
-        end
+            if reply and reply.isolated == true then
+                -- Immediately cease all activity if user switched account to Clean mode
+                if getgenv then getgenv().__RFM_BRIDGE_RUNNING = false end
+                return true
+            end
 
-        if reply then
-            applyPerf(reply.perf)
-            if type(reply.scripts) == "table" then
-                for _, item in ipairs(reply.scripts) do
-                    if type(item.code) == "string" and #item.code > 0 then
-                        task.spawn(function()
-                            local fn, err = loadstring(item.code)
-                            if fn then
-                                local ok, rerr = pcall(fn)
-                                if not ok then
-                                    postJson("/bridge/console", { userId = lp.UserId, username = lp.Name, level = "Error", text = "[RFM Script Error] " .. tostring(rerr) })
+            if reply then
+                applyPerf(reply.perf)
+                if type(reply.scripts) == "table" then
+                    for _, item in ipairs(reply.scripts) do
+                        if type(item.code) == "string" and #item.code > 0 then
+                            task.spawn(function()
+                                local fn, err = loadstring(item.code)
+                                if fn then
+                                    local ok, rerr = pcall(fn)
+                                    if not ok then
+                                        postJson("/bridge/console", { userId = lp.UserId, username = lp.Name, level = "Error", text = "[RFM Script Error] " .. tostring(rerr) })
+                                    end
+                                else
+                                    postJson("/bridge/console", { userId = lp.UserId, username = lp.Name, level = "Error", text = "[RFM Load Error] " .. tostring(err) })
                                 end
-                            else
-                                postJson("/bridge/console", { userId = lp.UserId, username = lp.Name, level = "Error", text = "[RFM Load Error] " .. tostring(err) })
-                            end
-                        end)
+                            end)
+                        end
                     end
                 end
+                if reply.rejoinPlaceId and tonumber(reply.rejoinPlaceId) > 0 then
+                    local pidTarget = tonumber(reply.rejoinPlaceId)
+                    local jidTarget = type(reply.rejoinJobId) == "string" and reply.rejoinJobId or ""
+                    pcall(function()
+                        local ts = game:GetService("TeleportService")
+                        if jidTarget ~= "" then
+                            ts:TeleportToPlaceInstance(pidTarget, jidTarget, lp)
+                        else
+                            ts:Teleport(pidTarget, lp)
+                        end
+                    end)
+                end
             end
-            if reply.rejoinPlaceId and tonumber(reply.rejoinPlaceId) > 0 then
-                local pidTarget = tonumber(reply.rejoinPlaceId)
-                local jidTarget = type(reply.rejoinJobId) == "string" and reply.rejoinJobId or ""
-                pcall(function()
-                    local ts = game:GetService("TeleportService")
-                    if jidTarget ~= "" then
-                        ts:TeleportToPlaceInstance(pidTarget, jidTarget, lp)
-                    else
-                        ts:Teleport(pidTarget, lp)
-                    end
-                end)
-            end
+            return false
+        end)
+
+        if okLoop and stopLoop == true then
+            return
         end
 
         task.wait(2.0)

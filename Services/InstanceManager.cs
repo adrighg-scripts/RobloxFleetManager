@@ -156,6 +156,12 @@ public sealed class InstanceManager : IDisposable
             accountId = Instances.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i.AccountName) &&
                 message.Contains(i.AccountName, StringComparison.OrdinalIgnoreCase))?.AccountId;
         }
+        try
+        {
+            string logPath = Path.Combine(ConfigStore.LogsDir, "watchdog.log");
+            File.AppendAllText(logPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
+        }
+        catch { }
         RunOnUi(() =>
         {
             WatchdogEvents.Insert(0, new WatchdogLogEntry(accountId, message, FormatCensoredText));
