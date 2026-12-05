@@ -1,0 +1,431 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace RobloxFleetManager.Native;
+
+public static class Win32Interop
+{
+    public const int GWL_STYLE = -16;
+    public const int GWL_EXSTYLE = -20;
+
+    public const uint WS_CHILD = 0x40000000;
+    public const uint WS_VISIBLE = 0x10000000;
+    public const uint WS_POPUP = 0x80000000;
+    public const uint WS_CAPTION = 0x00C00000;
+    public const uint WS_THICKFRAME = 0x00040000;
+    public const uint WS_MINIMIZEBOX = 0x00020000;
+    public const uint WS_MAXIMIZEBOX = 0x00010000;
+    public const uint WS_SYSMENU = 0x00080000;
+
+    public const uint WS_EX_APPWINDOW = 0x00040000;
+    public const uint WS_EX_TOOLWINDOW = 0x00000080;
+    public const uint WS_EX_NOACTIVATE = 0x08000000;
+
+    public static readonly nint HWND_TOP = 0;
+    public static readonly nint HWND_BOTTOM = 1;
+
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
+    public const uint SWP_NOZORDER = 0x0004;
+    public const uint SWP_NOACTIVATE = 0x0010;
+    public const uint SWP_FRAMECHANGED = 0x0020;
+    public const uint SWP_SHOWWINDOW = 0x0040;
+
+    public const uint PROCESS_SET_QUOTA = 0x0100;
+    public const uint PROCESS_SET_INFORMATION = 0x0200;
+    public const uint PROCESS_QUERY_INFORMATION = 0x0400;
+    public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+    public const uint BELOW_NORMAL_PRIORITY_CLASS = 0x00004000;
+    public const uint NORMAL_PRIORITY_CLASS = 0x00000020;
+
+    private const int ProcessPowerThrottling = 4;
+    private const uint PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1;
+    private const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
+
+    // DWM Thumbnail flags
+    public const uint DWM_TNP_RECTDESTINATION = 0x00000001;
+    public const uint DWM_TNP_OPACITY = 0x00000004;
+    public const uint DWM_TNP_VISIBLE = 0x00000008;
+    public const uint DWM_TNP_SOURCECLIENTAREAONLY = 0x00000010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DWM_THUMBNAIL_PROPERTIES
+    {
+        public uint dwFlags;
+        public RECT rcDestination;
+        public RECT rcSource;
+        public byte opacity;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fVisible;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fSourceClientAreaOnly;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_POWER_THROTTLING_STATE
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    public delegate bool EnumWindowsProc(nint hWnd, nint lParam);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmRegisterThumbnail(nint hwndDestination, nint hwndSource, out nint phThumbnailId);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmUnregisterThumbnail(nint hThumbnailId);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmUpdateThumbnailProperties(nint hThumbnailId, ref DWM_THUMBNAIL_PROPERTIES ptnProperties);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, ref RECT pvParam, uint fWinIni);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(nint hWnd, StringBuilder lpString, int nMaxCount);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+    public static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    public static extern nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern nint CreateMutex(nint lpMutexAttributes, bool bInitialOwner, string lpName);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern nint CreateEvent(nint lpEventAttributes, bool bManualReset, bool bInitialState, string lpName);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(nint hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetPriorityClass(nint hProcess, uint dwPriorityClass);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessInformation(nint hProcess, int ProcessInformationClass, ref PROCESS_POWER_THROTTLING_STATE ProcessInformation, int ProcessInformationSize);
+
+    [DllImport("psapi.dll", SetLastError = true)]
+    private static extern bool EmptyWorkingSet(nint hProcess);
+
+    [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090"), ClassInterface(ClassInterfaceType.None)]
+    private class TaskbarListCom { }
+
+    [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList
+    {
+        void HrInit();
+        void AddTab(nint hwnd);
+        void DeleteTab(nint hwnd);
+        void ActivateTab(nint hwnd);
+        void SetActiveAlt(nint hwnd);
+    }
+
+    private static readonly object _taskbarLock = new();
+    private static ITaskbarList? _taskbarList;
+
+    public static void ApplyToolWindowStyles(nint hwnd, bool noActivate)
+    {
+        if (hwnd == 0 || !IsWindow(hwnd)) return;
+        try
+        {
+            nint ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+            long desiredLong = ((long)ex | WS_EX_TOOLWINDOW) & ~(long)WS_EX_APPWINDOW;
+            if (noActivate) desiredLong |= WS_EX_NOACTIVATE;
+            else desiredLong &= ~(long)WS_EX_NOACTIVATE;
+
+            nint desired = (nint)desiredLong;
+            if (ex != desired)
+            {
+                SetWindowLongPtr(hwnd, GWL_EXSTYLE, desired);
+                SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            }
+        }
+        catch { }
+    }
+
+    public static void SnapOffscreenImmediate(nint hwnd, int width, int height)
+    {
+        if (hwnd == 0 || !IsWindow(hwnd)) return;
+        ApplyToolWindowStyles(hwnd, noActivate: true);
+        SetWindowPos(hwnd, HWND_BOTTOM, -16000, -16000, Math.Max(640, width), Math.Max(360, height),
+            SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    public static void RemoveFromTaskbar(nint hwnd)
+    {
+        if (hwnd == 0 || !IsWindow(hwnd)) return;
+        try
+        {
+            ApplyToolWindowStyles(hwnd, noActivate: true);
+
+            lock (_taskbarLock)
+            {
+                if (_taskbarList == null)
+                {
+                    _taskbarList = (ITaskbarList)new TaskbarListCom();
+                    _taskbarList.HrInit();
+                }
+                _taskbarList.DeleteTab(hwnd);
+            }
+        }
+        catch { }
+    }
+
+    public static void HideWhenAppMinimized(nint robloxHwnd)
+    {
+        if (robloxHwnd == 0 || !IsWindow(robloxHwnd)) return;
+        ApplyToolWindowStyles(robloxHwnd, noActivate: true);
+        SetWindowPos(robloxHwnd, HWND_BOTTOM, -16000, -16000, 0, 0,
+            SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    public static RECT GetPrimaryWorkArea()
+    {
+        var rc = new RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1040 };
+        try { _ = SystemParametersInfo(0x0030, 0, ref rc, 0); } catch { }
+        return rc;
+    }
+
+    public static void RestoreAppWindow(nint hwnd, int x, int y, int width, int height, bool keepIfAlreadyOnScreen = false)
+    {
+        if (hwnd == 0 || !IsWindow(hwnd)) return;
+        if (IsIconic(hwnd)) ShowWindow(hwnd, 9); // SW_RESTORE
+
+        bool wasHiddenOrBorderless = true;
+        try
+        {
+            if (GetWindowRect(hwnd, out var curRect))
+            {
+                nint curSt = GetWindowLongPtr(hwnd, GWL_STYLE);
+                bool hasCaption = ((long)curSt & WS_CAPTION) != 0;
+                bool onScreen = curRect.Left > -4000 && curRect.Top > -4000 && (curRect.Right - curRect.Left) >= 320;
+                wasHiddenOrBorderless = !(hasCaption && onScreen);
+            }
+
+            nint st = GetWindowLongPtr(hwnd, GWL_STYLE);
+            long desiredSt = (long)st | WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
+            if ((long)st != desiredSt)
+                SetWindowLongPtr(hwnd, GWL_STYLE, (nint)desiredSt);
+
+            nint ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+            long desiredLong = ((long)ex | WS_EX_APPWINDOW) & ~((long)WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+            if ((long)ex != desiredLong)
+                SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)desiredLong);
+
+            SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
+            lock (_taskbarLock)
+            {
+                if (_taskbarList == null)
+                {
+                    _taskbarList = (ITaskbarList)new TaskbarListCom();
+                    _taskbarList.HrInit();
+                }
+                _taskbarList.AddTab(hwnd);
+            }
+        }
+        catch { }
+
+        ShowWindow(hwnd, 9);
+        if (keepIfAlreadyOnScreen && !wasHiddenOrBorderless)
+        {
+            SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+        }
+        else
+        {
+            SetWindowPos(hwnd, HWND_TOP, x, y, Math.Max(640, width), Math.Max(420, height), SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+        }
+        try { SetForegroundWindow(hwnd); } catch { }
+    }
+
+    public static void BringWindowToFront(nint hwnd)
+    {
+        if (hwnd == 0 || !IsWindow(hwnd)) return;
+        if (IsIconic(hwnd)) ShowWindow(hwnd, 9);
+        SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        try { SetForegroundWindow(hwnd); } catch { }
+    }
+
+    /// <summary>
+    /// Parks a Roblox window cleanly completely off-screen (e.g. -16000,-16000) at full 16:9 size (960x540)
+    /// with WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, never visible on any monitor or behind MainWindow.
+    /// </summary>
+    public static void PositionAsBackgroundSource(nint robloxHwnd, int x, int y, int width, int height, bool hideTaskbar)
+    {
+        if (robloxHwnd == 0 || !IsWindow(robloxHwnd)) return;
+        if (IsIconic(robloxHwnd)) ShowWindow(robloxHwnd, 9); // SW_RESTORE
+
+        // Restore standard overlapped frame if previously stripped during borderless Interactive Control
+        nint st = GetWindowLongPtr(robloxHwnd, GWL_STYLE);
+        long desiredSt = (long)st | WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
+        if ((long)st != desiredSt)
+        {
+            SetWindowLongPtr(robloxHwnd, GWL_STYLE, (nint)desiredSt);
+            SetWindowPos(robloxHwnd, 0, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+
+        ApplyToolWindowStyles(robloxHwnd, noActivate: true);
+        if (hideTaskbar) RemoveFromTaskbar(robloxHwnd);
+
+        SetWindowPos(robloxHwnd, HWND_BOTTOM, x, y, Math.Max(640, width), Math.Max(360, height),
+            SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    /// <summary>
+    /// Places the enlarged interactive Roblox window borderless and locked inside the Focus Viewport frame (cannot be dragged).
+    /// </summary>
+    public static void PositionAsFocusedWindow(nint robloxHwnd, int screenX, int screenY, int width, int height, bool activate = false)
+    {
+        if (robloxHwnd == 0 || !IsWindow(robloxHwnd)) return;
+        if (IsIconic(robloxHwnd)) ShowWindow(robloxHwnd, 9);
+        RemoveFromTaskbar(robloxHwnd);
+        ApplyToolWindowStyles(robloxHwnd, noActivate: false);
+
+        // Strip caption & resize frame so user cannot drag the enlarged game out of its viewport container
+        nint st = GetWindowLongPtr(robloxHwnd, GWL_STYLE);
+        long cleanSt = (long)st & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+        if ((long)st != cleanSt)
+            SetWindowLongPtr(robloxHwnd, GWL_STYLE, (nint)cleanSt);
+
+        uint flags = (activate ? SWP_SHOWWINDOW : (SWP_SHOWWINDOW | SWP_NOACTIVATE)) | SWP_FRAMECHANGED;
+        SetWindowPos(robloxHwnd, HWND_TOP, screenX, screenY, Math.Max(400, width), Math.Max(260, height), flags);
+    }
+
+    public static string GetWindowTitle(nint hwnd)
+    {
+        var sb = new StringBuilder(256);
+        _ = GetWindowText(hwnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
+    public static nint FindMainRobloxWindow(int pid)
+    {
+        nint best = 0;
+        EnumWindows((hwnd, lParam) =>
+        {
+            _ = GetWindowThreadProcessId(hwnd, out uint wPid);
+            if ((int)wPid != pid) return true;
+            var sbClass = new StringBuilder(64);
+            _ = GetClassName(hwnd, sbClass, sbClass.Capacity);
+            string cls = sbClass.ToString();
+            string title = GetWindowTitle(hwnd);
+            if (cls == "WINDOWSCLIENT" || title.Contains("Roblox", StringComparison.OrdinalIgnoreCase))
+            {
+                best = hwnd;
+                return false;
+            }
+            return true;
+        }, 0);
+        return best;
+    }
+
+    public static void ApplyBackgroundResourcePolicy(int pid, bool ecoMode, bool lowerPriority)
+    {
+        nint hProc = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (hProc == 0) return;
+        try
+        {
+            SetPriorityClass(hProc, lowerPriority ? BELOW_NORMAL_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
+
+            var throttling = new PROCESS_POWER_THROTTLING_STATE
+            {
+                Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+                ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                StateMask = ecoMode ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0
+            };
+            SetProcessInformation(hProc, ProcessPowerThrottling, ref throttling, Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
+        }
+        catch { }
+        finally
+        {
+            CloseHandle(hProc);
+        }
+    }
+
+    public static void TrimProcessMemory(int pid)
+    {
+        nint hProc = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, false, pid);
+        if (hProc == 0) return;
+        try
+        {
+            EmptyWorkingSet(hProc);
+        }
+        catch { }
+        finally
+        {
+            CloseHandle(hProc);
+        }
+    }
+
+    public static bool AcquireMultiRobloxLocks(out List<nint> handles)
+    {
+        handles = new List<nint>();
+        nint hMutex = CreateMutex(0, true, "ROBLOX_singletonMutex");
+        if (hMutex != 0) handles.Add(hMutex);
+        nint hEvent = CreateEvent(0, true, false, "ROBLOX_singletonEvent");
+        if (hEvent != 0) handles.Add(hEvent);
+        return hMutex != 0;
+    }
+
+    public static string? TryGetProcessCommandLine(int pid)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return p.MainModule?.FileName;
+        }
+        catch (Win32Exception) { return null; }
+        catch { return null; }
+    }
+}

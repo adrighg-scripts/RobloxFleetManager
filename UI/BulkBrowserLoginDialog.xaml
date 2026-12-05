@@ -1,0 +1,76 @@
+<Window x:Class="RobloxFleetManager.UI.BulkBrowserLoginDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Open Browser · Auto-Login Accounts"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="560" Height="470"
+        MinWidth="460" MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BgWindow}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="BROWSER ACCOUNT AUTO-LOGIN" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentColor}"/>
+            <TextBlock Text="Enter one account per line as username:password (or import a .txt file). A browser window opens for each line and logs in automatically."
+                       TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <DockPanel Grid.Row="1" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button Content="Load .txt File..." Style="{StaticResource SecondaryBtn}" Padding="10,5" Margin="0,0,8,0" Click="LoadTxt_Click"/>
+                <Button Content="Clear" Style="{StaticResource SecondaryBtn}" Padding="10,5" Click="Clear_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="CountBadgeLbl" Text="0 account(s) ready" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusSuccess}"/>
+        </DockPanel>
+
+        <Border Grid.Row="2" Background="{DynamicResource EditorBg}" BorderBrush="{DynamicResource BorderStrongColor}"
+                BorderThickness="1" CornerRadius="7" Padding="2">
+            <Grid>
+                <TextBox x:Name="AccountsTextBox"
+                         AcceptsReturn="True"
+                         AcceptsTab="False"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         FontFamily="Consolas"
+                         FontSize="12.5"
+                         Background="Transparent"
+                         Foreground="{DynamicResource EditorFg}"
+                         CaretBrush="{DynamicResource AccentColor}"
+                         BorderThickness="0"
+                         Padding="8"
+                         TextChanged="AccountsTextBox_TextChanged"/>
+                <TextBlock x:Name="PlaceholderText"
+                           Text="username1:password1&#x0a;username2:password2&#x0a;username3:password3"
+                           FontFamily="Consolas"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource TextMuted}"
+                           IsHitTestVisible="False"
+                           Margin="11,10,0,0"/>
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,10,0,12">
+            <CheckBox x:Name="AutoSubmitChk" Content="Auto-fill &amp; click Log In" IsChecked="True" Margin="0,0,16,0"/>
+            <CheckBox x:Name="TileWindowsChk" Content="Tile browser windows on screen" IsChecked="True"/>
+        </StackPanel>
+
+        <DockPanel Grid.Row="4">
+            <Button Content="1x Blank Browser (Manual)" Style="{StaticResource SecondaryBtn}" DockPanel.Dock="Left"
+                    Padding="10,7" Click="ManualBlank_Click"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancel" Style="{StaticResource SecondaryBtn}" Padding="12,7" Margin="0,0,8,0" Click="Cancel_Click"/>
+                <Button x:Name="StartBtn" Content="Open Login Browsers (0)" Style="{StaticResource PrimaryBtn}"
+                        Padding="14,7" IsEnabled="False" Click="Start_Click"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

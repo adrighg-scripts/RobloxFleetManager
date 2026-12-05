@@ -1,0 +1,80 @@
+<Window x:Class="RobloxFleetManager.UI.ExecutorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Configure Executor"
+        Width="540" Height="470"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource BgWindow}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Custom / Installed Executor Configuration" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,12"/>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Executor Name (e.g. Wave, Xeno, Custom)" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="NameBox" Style="{StaticResource FieldBox}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Process Name (without .exe)" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ProcessBox" Style="{StaticResource FieldBox}"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Executable Path (.exe)" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="ExePathBox" Style="{StaticResource FieldBox}" Margin="0,0,6,0"/>
+                    <Button Grid.Column="1" Content="Browse .exe" Style="{StaticResource SecondaryBtn}" Click="BrowseExe_Click"/>
+                </Grid>
+
+                <TextBlock Text="Autoexec Folder (required for Fleet Bridge, Console &amp; Remote Execute)" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="AutoexecBox" Style="{StaticResource FieldBox}" Margin="0,0,6,0"/>
+                    <Button Grid.Column="1" Content="Browse Folder" Style="{StaticResource SecondaryBtn}" Click="BrowseAutoexec_Click"/>
+                </Grid>
+
+                <TextBlock Text="Scripts Folder (Explorer &amp; Save location, Optional)" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="ScriptsBox" Style="{StaticResource FieldBox}" Margin="0,0,6,0"/>
+                    <Button Grid.Column="1" Content="Browse Folder" Style="{StaticResource SecondaryBtn}" Click="BrowseScripts_Click"/>
+                </Grid>
+
+                <TextBlock Text="WEAO Status Slug (Optional, e.g. potassium, wave, solara, xeno, seliware)" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                <ComboBox x:Name="WeaoSlugCombo" IsEditable="True" Height="30" Margin="0,0,0,8"/>
+
+                <TextBlock Text="Tip: Select your executor's .exe first — Process Name, Autoexec and Scripts folders will auto-fill if detected nearby."
+                           TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextMuted}"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Cancel" Style="{StaticResource SecondaryBtn}" Width="90" Margin="0,0,8,0" Click="Cancel_Click"/>
+            <Button Content="Save Executor" Style="{StaticResource PrimaryBtn}" Width="125" Click="Save_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

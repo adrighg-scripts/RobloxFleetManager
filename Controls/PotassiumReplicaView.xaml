@@ -1,0 +1,386 @@
+<UserControl x:Class="RobloxFleetManager.Controls.PotassiumReplicaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource BgPanel}"
+             Foreground="{DynamicResource TextPrimary}">
+    <Border Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="26"/>
+            </Grid.RowDefinitions>
+
+            <!-- MAIN BODY: LEFT EXPLORER + RIGHT WORKSPACE -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ExplorerCol" Width="230"/>
+                    <ColumnDefinition Width="1"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- LEFT: EXECUTOR EXPLORER -->
+                <Border x:Name="ExplorerPane" Grid.Column="0" Background="{DynamicResource BgSidebar}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="36"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="10,4,8,4">
+                            <TextBlock Text="Explorer" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="↻" ToolTip="Refresh scripts &amp; auto-detect executors" Style="{StaticResource SmallActionBtn}"
+                                        Padding="6,2" Margin="0,0,4,0" Click="RefreshExplorer_Click"/>
+                                <Button Content="&lt;" ToolTip="Collapse Explorer" Style="{StaticResource SmallActionBtn}"
+                                        Padding="7,2" Click="CollapseExplorer_Click"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Active Executor Selector & Custom Executor Trigger -->
+                        <Border Grid.Row="1" Margin="8,0,8,6" Padding="6" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="6">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="EXECUTOR" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                                    <Button Content="+ Custom" ToolTip="Add a custom executor (.exe &amp; autoexec folder)" Style="{StaticResource SmallActionBtn}"
+                                            Padding="5,1" FontSize="10" HorizontalAlignment="Right" Click="AddCustomExecutor_Click"/>
+                                </DockPanel>
+                                <ComboBox x:Name="ExecutorProfileCombo" Height="26" FontSize="11.5" DisplayMemberPath="Name"
+                                          SelectionChanged="ExecutorProfileCombo_SelectionChanged"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBox x:Name="FilterScriptsBox" Grid.Row="2" Style="{StaticResource FieldBox}"
+                                 Margin="8,0,8,8" Padding="8,5" FontSize="11.5"
+                                 ToolTip="Filter scripts..."
+                                 TextChanged="FilterScriptsBox_TextChanged"/>
+
+                        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="4,0,4,8">
+                                <!-- SCRIPTS EXPANDER -->
+                                <Expander x:Name="ScriptsExpander" IsExpanded="True" Margin="0,0,0,6">
+                                    <Expander.Header>
+                                        <DockPanel>
+                                            <TextBlock Text="SCRIPTS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}"/>
+                                            <TextBlock x:Name="ScriptsCountLbl" Text="" FontSize="10" Foreground="{DynamicResource TextMuted}" Margin="6,0,0,0"/>
+                                        </DockPanel>
+                                    </Expander.Header>
+                                    <ItemsControl x:Name="ScriptsList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Click="ExplorerFile_Click" Tag="{Binding}" HorizontalContentAlignment="Left"
+                                                        Padding="14,4" Margin="0,1" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                                                        Foreground="{DynamicResource TextSecondary}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Open in Tab" Click="MenuOpenFile_Click"/>
+                                                            <MenuItem Header="Execute Now" Click="MenuExecuteFile_Click"/>
+                                                            <MenuItem Header="Copy to Auto Execute" Click="MenuCopyAutoexec_Click"/>
+                                                            <Separator/>
+                                                            <MenuItem Header="Delete File" Click="MenuDeleteFile_Click"/>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="📄 " FontSize="11" Foreground="{DynamicResource TextMuted}"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+
+                                <!-- AUTO EXECUTE EXPANDER -->
+                                <Expander x:Name="AutoExecExpander" IsExpanded="True">
+                                    <Expander.Header>
+                                        <DockPanel>
+                                            <TextBlock Text="AUTO EXECUTE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}"/>
+                                            <TextBlock x:Name="AutoExecCountLbl" Text="" FontSize="10" Foreground="{DynamicResource TextMuted}" Margin="6,0,0,0"/>
+                                        </DockPanel>
+                                    </Expander.Header>
+                                    <ItemsControl x:Name="AutoExecList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Click="ExplorerFile_Click" Tag="{Binding}" HorizontalContentAlignment="Left"
+                                                        Padding="14,4" Margin="0,1" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                                                        Foreground="{DynamicResource TextSecondary}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Open in Tab" Click="MenuOpenFile_Click"/>
+                                                            <MenuItem Header="Execute Now" Click="MenuExecuteFile_Click"/>
+                                                            <MenuItem Header="Disable (Move to autoexec off)" Click="MenuToggleAutoexec_Click"/>
+                                                            <Separator/>
+                                                            <MenuItem Header="Delete File" Click="MenuDeleteFile_Click"/>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="⚡ " FontSize="11" Foreground="{DynamicResource StatusSuccess}"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Background="{DynamicResource BorderColor}"/>
+
+                <!-- RIGHT: TAB BAR + START / EDITOR / SCRIPTBLOX / SETTINGS -->
+                <Grid Grid.Column="2" Background="{DynamicResource BgWindow}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="36"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- TOP TAB STRIP + ATTACH / EXECUTE TOOLBAR -->
+                    <Border Grid.Row="0" Background="{DynamicResource BgTopbar}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1" Padding="6,0">
+                        <DockPanel>
+                            <Button x:Name="ExpandExplorerBtn" Content="&gt;" ToolTip="Show Explorer" Style="{StaticResource SmallActionBtn}"
+                                    Padding="7,2" Margin="0,0,6,0" Visibility="Collapsed" DockPanel.Dock="Left" Click="ExpandExplorer_Click"/>
+
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <ComboBox x:Name="ExecTargetCombo" Width="175" Height="26" FontSize="11" Margin="6,0,4,0"/>
+                                <Button x:Name="RevealExecTargetBtn" Content="👁" ToolTip="Click to reveal / hide selected account name"
+                                        Style="{StaticResource SmallActionBtn}" Padding="6,2" Margin="0,0,6,0"
+                                        Visibility="Collapsed" Click="RevealExecTarget_Click"/>
+                                <Button x:Name="ExecuteTabBtn" Content="▶ Execute" Style="{StaticResource PrimaryBtn}" Padding="10,4" FontSize="11.5" Margin="0,0,5,0" Click="ExecuteTab_Click"/>
+                                <Button x:Name="SaveTabBtn" Content="Save" Style="{StaticResource SmallActionBtn}" Padding="8,4" Margin="0,0,5,0" Click="SaveTab_Click"/>
+                                <Button x:Name="ClearTabBtn" Content="Clear" Style="{StaticResource SmallActionBtn}" Padding="8,4" Margin="0,0,6,0" Click="ClearTab_Click"/>
+                                <Button x:Name="OpenPotassiumBtn" Content="Open Executor" Style="{StaticResource SmallActionBtn}" Padding="8,4" Margin="0,0,6,0" Click="OpenPotassium_Click"/>
+                                <Button x:Name="AttachBtn" Content="→ Attach" Style="{StaticResource SecondaryBtn}" Padding="10,4" FontSize="11.5" Click="Attach_Click"/>
+                            </StackPanel>
+
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                    <StackPanel x:Name="TabStripPanel" Orientation="Horizontal"/>
+                                    <Button Content="+" ToolTip="New Script Tab" Style="{StaticResource SmallActionBtn}"
+                                            Padding="8,4" Margin="4,0,0,3" FontWeight="Bold" Click="NewTab_Click"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- VIEW 1: EXECUTOR START PAGE -->
+                    <ScrollViewer x:Name="StartView" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel MaxWidth="650" Margin="42,36,42,24">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Scan PC" Style="{StaticResource SmallActionBtn}" Padding="8,4" Margin="0,0,6,0" Click="RescanExecutors_Click"/>
+                                    <Button Content="+ Add Custom Executor" Style="{StaticResource PrimaryBtn}" Padding="10,5" FontSize="11.5" Click="AddCustomExecutor_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="StartTitleLbl" Text="Executor" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                            </DockPanel>
+                            <TextBlock x:Name="StartSubLbl" Text="Checking attached Roblox clients..." FontSize="12.5" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,18"/>
+
+                            <Border x:Name="NoExecBanner" Visibility="Collapsed" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource AccentColor}"
+                                    BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,18">
+                                <DockPanel>
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                        <Button Content="Scan Again" Style="{StaticResource SecondaryBtn}" Padding="10,5" Margin="0,0,6,0" Click="RescanExecutors_Click"/>
+                                        <Button Content="+ Add Executor" Style="{StaticResource PrimaryBtn}" Padding="10,5" Click="AddCustomExecutor_Click"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="No Executor Detected Automatically" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextPrimary}"/>
+                                        <TextBlock Text="Select your executor's .exe and autoexec folder so Fleet can deploy the live Console &amp; Remote Execute bridge just like Potassium."
+                                                   FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,12,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <UniformGrid Columns="3" Margin="0,0,0,26">
+                                <Button Style="{StaticResource SecondaryBtn}" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                                        Padding="14,14" Margin="0,0,8,0" Height="96" Click="NewTab_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="+" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AccentColor}" Margin="0,0,0,4"/>
+                                        <TextBlock Text="New script" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                                        <TextBlock Text="Opens an untitled tab with a simple print." FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryBtn}" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                                        Padding="14,14" Margin="4,0" Height="96" Click="OpenScriptBlox_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="🌐" FontSize="15" Foreground="{DynamicResource AccentColor}" Margin="0,0,0,4"/>
+                                        <TextBlock Text="Explore scripts" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                                        <TextBlock Text="Browse and run scripts from ScriptBlox." FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryBtn}" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                                        Padding="14,14" Margin="8,0,0,0" Height="96" Click="OpenPotSettings_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="⚙" FontSize="15" Foreground="{DynamicResource AccentColor}" Margin="0,0,0,4"/>
+                                        <TextBlock Text="Settings" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                                        <TextBlock x:Name="StartSettingsSubLbl" Text="Auto-attach executor hidden &amp; bridge options." FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+
+                            <TextBlock Text="RECENT SCRIPTS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,8"/>
+                            <ItemsControl x:Name="RecentScriptsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Click="RecentScript_Click" Tag="{Binding}" HorizontalContentAlignment="Left"
+                                                Background="Transparent" BorderThickness="0" Padding="4,5" Margin="0,1" Cursor="Hand"
+                                                Foreground="{DynamicResource TextSecondary}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="📄 " FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- VIEW 2: LUAU CODE EDITOR -->
+                    <Grid x:Name="EditorView" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="46"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Background="{DynamicResource BgSidebar}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,1,0">
+                            <TextBlock x:Name="LineNumbersLbl" Text="1" FontFamily="Consolas" FontSize="13"
+                                       Foreground="{DynamicResource TextMuted}" Padding="8,10" TextAlignment="Right"/>
+                        </Border>
+                        <TextBox x:Name="CodeEditorBox" Grid.Column="1"
+                                 AcceptsReturn="True" AcceptsTab="True"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas" FontSize="13"
+                                 Background="{DynamicResource EditorBg}" Foreground="{DynamicResource EditorFg}"
+                                 CaretBrush="{DynamicResource AccentColor}"
+                                 BorderThickness="0" Padding="10"
+                                 TextChanged="CodeEditorBox_TextChanged"/>
+                    </Grid>
+
+                    <!-- VIEW 3: EXPLORE SCRIPTS (SCRIPTBLOX) -->
+                    <Grid x:Name="ScriptBloxView" Grid.Row="1" Visibility="Collapsed" Margin="20">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                            <Button Content="← Start" Style="{StaticResource SmallActionBtn}" DockPanel.Dock="Left" Margin="0,0,10,0" Click="BackToStart_Click"/>
+                            <TextBox x:Name="ScriptBloxQueryBox" Style="{StaticResource FieldBox}" Width="280" DockPanel.Dock="Left" Margin="0,0,8,0"
+                                     ToolTip="Search ScriptBlox..." KeyDown="ScriptBloxQueryBox_KeyDown"/>
+                            <Button Content="Search ScriptBlox" Style="{StaticResource PrimaryBtn}" DockPanel.Dock="Left" Click="SearchScriptBlox_Click"/>
+                            <TextBlock x:Name="ScriptBloxStatusLbl" Text="" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                        </DockPanel>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="ScriptBloxResultsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="7" Padding="12" Margin="0,0,0,8">
+                                            <DockPanel>
+                                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                                    <Button Content="Open in Tab" Style="{StaticResource SecondaryBtn}" Padding="10,5" Margin="0,0,6,0" Tag="{Binding}" Click="ScriptBloxLoad_Click"/>
+                                                    <Button Content="▶ Run" Style="{StaticResource PrimaryBtn}" Padding="10,5" Tag="{Binding}" Click="ScriptBloxRun_Click"/>
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextPrimary}"/>
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <!-- VIEW 4: EXECUTOR INTEGRATION SETTINGS -->
+                    <ScrollViewer x:Name="PotSettingsView" Grid.Row="1" Visibility="Collapsed" Margin="24">
+                        <StackPanel MaxWidth="640">
+                            <DockPanel Margin="0,0,0,16">
+                                <Button Content="← Start" Style="{StaticResource SmallActionBtn}" DockPanel.Dock="Left" Margin="0,0,12,0" Click="BackToStart_Click"/>
+                                <TextBlock x:Name="ExecSettingsTitleLbl" Text="Executor Integration Settings" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentColor}" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="+ Add Custom" Style="{StaticResource SecondaryBtn}" Padding="8,4" Margin="0,0,6,0" Click="AddCustomExecutor_Click"/>
+                                    <Button x:Name="EditExecProfileBtn" Content="Edit Profile" Style="{StaticResource SecondaryBtn}" Padding="8,4" Margin="0,0,6,0" Click="EditCurrentExecutor_Click"/>
+                                    <Button x:Name="RemoveCustomExecBtn" Content="Remove" Style="{StaticResource SmallActionBtn}" Padding="8,4" Click="RemoveCurrentExecutor_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <TextBlock x:Name="ExecExeLabel" Text="Executor .exe Path (for hidden background auto-attach)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,6"/>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="PotExePathBox" Style="{StaticResource FieldBox}" Margin="0,0,6,0" LostFocus="PotSettingText_LostFocus"/>
+                                <Button Grid.Column="1" Content="Browse..." Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Click="BrowsePotExe_Click"/>
+                                <Button Grid.Column="2" Content="Auto-Detect" Style="{StaticResource SmallActionBtn}" Click="AutoDetectPotExe_Click"/>
+                            </Grid>
+
+                            <TextBlock Text="Autoexec Folder Path (RobloxFleetBridge_Auto.lua is deployed here)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,6"/>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ExecAutoexecPathBox" Style="{StaticResource FieldBox}" Margin="0,0,6,0" LostFocus="PotSettingText_LostFocus"/>
+                                <Button Grid.Column="1" Content="Browse Folder" Style="{StaticResource SecondaryBtn}" Click="BrowseAutoexecFolder_Click"/>
+                            </Grid>
+
+                            <CheckBox x:Name="HidePotWindowChk" Content="Keep background executor window hidden offscreen" Margin="0,0,0,8"
+                                      Checked="PotSettingChk_Changed" Unchecked="PotSettingChk_Changed"/>
+                            <CheckBox x:Name="AutoStartPotChk" Content="Auto-start hidden executor when Fleet Studio launches" Margin="0,0,0,16"
+                                      Checked="PotSettingChk_Changed" Unchecked="PotSettingChk_Changed"/>
+
+                            <WrapPanel Orientation="Horizontal">
+                                <Button x:Name="ShowExecWinBtn" Content="Open Executor Window" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,8" Click="ShowPotWindow_Click"/>
+                                <Button x:Name="HideExecWinBtn" Content="Hide Executor Window Now" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,8" Click="HidePotWindow_Click"/>
+                                <Button x:Name="RestartAdminHideBtn" Content="Restart Manager as Admin (Hide Executor)" Style="{StaticResource PrimaryBtn}" Margin="0,0,8,8" Click="RestartAsAdmin_Click"/>
+                                <Button Content="Deploy Bridge to Autoexec" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,8" Click="DeployBridgeLocal_Click"/>
+                                <Button x:Name="OpenExecFolderBtn" Content="Open Executor Folder" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,8" Click="OpenPotFolder_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+
+            <!-- COLLAPSIBLE BOTTOM CONSOLE DRAWER -->
+            <Border x:Name="ConsoleDrawer" Grid.Row="1" Height="165" Visibility="Collapsed"
+                    Background="{DynamicResource EditorBg}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="28"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Background="{DynamicResource BgSidebar}" Margin="0">
+                        <TextBlock x:Name="ConsoleTitleLbl" Text="EXECUTOR CONSOLE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        <Button Content="Clear" Style="{StaticResource SmallActionBtn}" Padding="8,2" Margin="0,2,8,2" HorizontalAlignment="Right" Click="ClearConsole_Click"/>
+                    </DockPanel>
+                    <ListBox x:Name="PotConsoleList" Grid.Row="1" DisplayMemberPath="DisplayText"
+                             Background="Transparent" Foreground="{DynamicResource EditorFg}"
+                             BorderThickness="0" FontFamily="Consolas" FontSize="11.5"
+                             PreviewMouseLeftButtonUp="PotConsoleList_PreviewMouseLeftButtonUp"/>
+                </Grid>
+            </Border>
+
+            <!-- BOTTOM STATUS STRIP (Matches Potassium Screenshot) -->
+            <Border Grid.Row="2" Background="{DynamicResource BgTopbar}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0" Padding="10,0">
+                <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBlock x:Name="BottomTabNameLbl" Text="&lt;&gt; Start" FontSize="11" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button x:Name="ToggleConsoleBtn" Content="Console ▾" Style="{StaticResource SmallActionBtn}" Padding="7,1" FontSize="10.5" Click="ToggleConsole_Click"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="PotBgStatusLbl" Text="Executor: Checking...   ·   " FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        <Ellipse x:Name="AttachedDot" Width="8" Height="8" Fill="{DynamicResource StatusDanger}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="AttachedStatusLbl" Text="No client" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

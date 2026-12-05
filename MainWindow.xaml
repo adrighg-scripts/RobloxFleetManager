@@ -1,0 +1,724 @@
+<Window x:Class="RobloxFleetManager.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:RobloxFleetManager.Controls"
+        Title="Roblox Fleet &amp; Instance Studio"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="1360" Height="820"
+        MinWidth="1040" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgWindow}"
+        Foreground="{DynamicResource TextPrimary}">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="42" CornerRadius="0" GlassFrameThickness="0" ResizeBorderThickness="6"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="NavBtn" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="Padding" Value="13,9"/>
+            <Setter Property="Margin" Value="8,2"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="GroupName" Value="SidebarNav"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource BgHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource BgCard}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentColor}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RevealNameBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0,2"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource BgHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TitleChromeBtn" TargetType="Button">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource BgHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="{DynamicResource BgWindow}">
+        <Grid.Style>
+            <Style TargetType="Grid">
+                <Setter Property="Margin" Value="0"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                        <Setter Property="Margin" Value="7"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Grid.Style>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="28"/>
+        </Grid.RowDefinitions>
+
+        <!-- TOP BAR -->
+        <Border Grid.Row="0" Background="{DynamicResource BgTopbar}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1" Padding="14,4,10,4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="pack://application:,,,/Assets/app.png" Width="22" Height="22" Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="ROBLOX FLEET STUDIO" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="10,0,0,0">
+                        <TextBlock x:Name="ThemeTagText" Text="Potassium Dark" FontSize="10.5" Foreground="{DynamicResource AccentColor}" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
+
+                <!-- Compact WEAO & Executor Banner -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="6" Padding="10,4" Margin="4,0">
+                        <TextBlock x:Name="WeaoLiveLbl" Text="WEAO: Checking..." FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
+                    </Border>
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="6" Padding="10,4" Margin="4,0">
+                        <TextBlock x:Name="PotassiumStatusLbl" Text="Potassium: Checking..." FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusSuccess}"/>
+                    </Border>
+                    <Button x:Name="MatchPotassiumBtn" Content="Match Build" Style="{StaticResource SmallActionBtn}" Margin="4,0" Click="MatchPotassiumBuild_Click" Visibility="Collapsed"/>
+                </StackPanel>
+
+                <!-- Right Controls -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="6" Padding="10,4" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="NetStatusBadge" Text="ONLINE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource StatusSuccess}" VerticalAlignment="Center"/>
+                    </Border>
+                    <Button Content="—" Style="{StaticResource TitleChromeBtn}" Click="MinimizeWindow_Click"/>
+                    <Button Content="□" Style="{StaticResource TitleChromeBtn}" Click="MaximizeWindow_Click"/>
+                    <Button Content="✕" Style="{StaticResource TitleChromeBtn}" Click="CloseWindow_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- MAIN BODY -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="196"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- SIDEBAR -->
+            <Border Grid.Column="0" Background="{DynamicResource BgSidebar}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,10,0,0">
+                        <TextBlock Text="NAVIGATION" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="16,4,0,6"/>
+                        <RadioButton x:Name="NavFleetBtn" Content="Dashboard &amp; Join" Style="{StaticResource NavBtn}" IsChecked="True" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavViewportsBtn" Content="Live Viewports" Style="{StaticResource NavBtn}" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavTelemetryBtn" Content="Telemetry &amp; PIDs" Style="{StaticResource NavBtn}" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavVersionsBtn" Content="Versions (WEAO)" Style="{StaticResource NavBtn}" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavExecutorBtn" Content="Executor &amp; Console" Style="{StaticResource NavBtn}" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavWatchdogBtn" Content="Watchdog Logs" Style="{StaticResource NavBtn}" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavThemesBtn" Content="Themes &amp; Settings" Style="{StaticResource NavBtn}" Checked="Nav_Checked"/>
+                    </StackPanel>
+
+                    <Border DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Margin="10" Padding="11"
+                            Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8">
+                        <StackPanel>
+                            <TextBlock Text="FLEET SUMMARY" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="SideRunningLbl" Text="Running: 0 / 0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock x:Name="SideRamLbl" Text="RAM: 0 MB" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0"/>
+                            <TextBlock x:Name="SideCpuLbl" Text="CPU: 0.0%" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="SideVersionLbl" Text="Build: Auto" FontSize="11" Foreground="{DynamicResource AccentColor}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+                </DockPanel>
+            </Border>
+
+            <!-- CONTENT PAGES -->
+            <Grid Grid.Column="1" Background="{DynamicResource BgWindow}" Margin="16">
+
+                <!-- PAGE 1: CLEAN RAM-STYLE DASHBOARD & JOIN CONTROL -->
+                <Grid x:Name="PageFleet" Visibility="Visible">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="345"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT: Spacious Multi-Select Account & Running Status List + Bottom Bar -->
+                    <Border Grid.Column="0" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="2,0,2,8">
+                                <TextBlock Text="Accounts &amp; Running Instances (Drag, Ctrl, or Shift to Multi-Select)" FontSize="12.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Trim RAM" Style="{StaticResource SmallActionBtn}" Margin="0,0,6,0" Click="TrimAllRam_Click"/>
+                                    <Button Content="Stop All" Style="{StaticResource SmallActionBtn}" Click="StopAll_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- Group Bar: Filter, Assign Group, Auto-Launch & Normal Mode -->
+                            <StackPanel Grid.Row="1" Margin="2,0,2,8">
+                                <DockPanel Margin="0,0,0,5">
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="Group:" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" Margin="0,0,6,0"/>
+                                        <ComboBox x:Name="GroupFilterCombo" Width="135" Height="27" FontSize="11.5" Margin="0,0,6,0" SelectionChanged="GroupFilterCombo_SelectionChanged"/>
+                                        <Button Content="Set Group (Sel)" Style="{StaticResource SmallActionBtn}" Padding="8,4" Margin="0,0,6,0" Click="SetGroupSelected_Click"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button x:Name="GroupNormalBtn" Content="Group Normal" Style="{StaticResource SecondaryBtn}" Padding="9,4" FontSize="11.5" Margin="0,0,6,0"
+                                                ToolTip="Switch all running windows in this group to Normal standalone windows (or Embed back if already Normal)"
+                                                Click="ToggleGroupNormal_Click"/>
+                                        <Button Content="Launch Group" Style="{StaticResource PrimaryBtn}" Padding="10,4" FontSize="11.5" Click="LaunchGroup_Click"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox x:Name="AutoStartGroupChk" Content="Auto-Launch Group on Start" VerticalAlignment="Center" FontSize="11.5" Margin="0,0,14,0"
+                                              Checked="AutoStartGroupChk_Changed" Unchecked="AutoStartGroupChk_Changed"/>
+                                    <CheckBox x:Name="NormalModeGroupChk" Content="Always Launch Group Normally" VerticalAlignment="Center" FontSize="11.5"
+                                              ToolTip="Accounts in this group always start as normal standalone Roblox windows (full FPS, sound, taskbar, no throttling)"
+                                              Checked="NormalModeGroupChk_Changed" Unchecked="NormalModeGroupChk_Changed"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Grid Grid.Row="2">
+                                <DataGrid x:Name="InstancesGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                          AlternationCount="2" Background="Transparent" BorderThickness="0"
+                                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderColor}"
+                                          HeadersVisibility="Column" SelectionMode="Extended" SelectionUnit="FullRow">
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Use Selected Window(s) Normally (Pop Out)" Click="CtxUseNormalWindow_Click"/>
+                                            <MenuItem Header="Embed Selected Window(s) Back in Fleet" Click="CtxEmbedWindow_Click"/>
+                                            <Separator/>
+                                            <MenuItem Header="Toggle Always Launch Normally (Selected Accounts)" Click="CtxToggleAlwaysNormal_Click"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Header="Username" Width="120" SortMemberPath="AccountName">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding VisibleAccountName}"
+                                                            Style="{StaticResource RevealNameBtn}"
+                                                            IsHitTestVisible="{Binding HideUsernames}"
+                                                            Click="RevealAccountName_Click"
+                                                            ToolTip="Click to reveal / hide account name"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="68"/>
+                                        <DataGridTextColumn Header="Alias" Binding="{Binding Alias}" Width="70"/>
+                                        <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="50"/>
+                                        <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="60"/>
+                                        <DataGridTextColumn Header="Status" Binding="{Binding StatusDisplay}" Width="70"/>
+                                        <DataGridTemplateColumn Header="Executor (Click)" Width="106">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding ExecutorBadge}" Style="{StaticResource SmallActionBtn}"
+                                                            Padding="6,2" Click="RowToggleExecutor_Click"
+                                                            ToolTip="Click to toggle Executor contact ON / OFF (CLEAN)"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Start (Click)" Width="86" SortMemberPath="WindowModeBadge">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding WindowModeBadge}" Style="{StaticResource SmallActionBtn}"
+                                                            Padding="6,2" Click="RowToggleAlwaysNormal_Click"
+                                                            ToolTip="Click to toggle Always Launch Normally for this account"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Quick" Width="148">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Button Content="Focus" Style="{StaticResource SmallActionBtn}" Padding="6,2" Margin="0,0,4,0" Click="RowFocus_Click"/>
+                                                        <Button Content="{Binding NormalButtonText}" Style="{StaticResource SmallActionBtn}" Padding="6,2" Margin="0,0,4,0"
+                                                                Click="RowToggleNormalWindow_Click"
+                                                                ToolTip="Use running window normally on desktop (or Embed back)"/>
+                                                        <Button Content="Stop" Style="{StaticResource SmallActionBtn}" Padding="6,2" Click="RowStop_Click"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <Canvas x:Name="SelectionOverlay" IsHitTestVisible="False" ClipToBounds="True">
+                                    <Border x:Name="SelectionMarquee" Visibility="Collapsed"
+                                            Background="#337C5CFF" BorderBrush="{DynamicResource AccentColor}" BorderThickness="1" CornerRadius="2"/>
+                                </Canvas>
+                            </Grid>
+
+                            <DockPanel Grid.Row="3" Margin="2,10,2,0">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                    <Button Content="Add Account (Browser)" Style="{StaticResource PrimaryBtn}" Padding="10,6" Margin="0,0,6,0" Click="AddAccountBrowser_Click"/>
+                                    <Button Content="+ Cookie" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,6,0" Click="AddAccount_Click"/>
+                                    <Button Content="Edit" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,6,0" Click="EditFleetAccount_Click"/>
+                                    <Button Content="Toggle Exec" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,6,0" Click="ToggleExecutorSelected_Click"
+                                            ToolTip="Toggle Executor Allowed / CLEAN (No Exec) for all selected accounts"/>
+                                    <Button Content="Remove" Style="{StaticResource SecondaryBtn}" Padding="9,6" Margin="0,0,10,0" Click="RemoveSelectedFleet_Click"/>
+                                    <CheckBox x:Name="HideUsernamesChk" Content="Censor Names" VerticalAlignment="Center"
+                                              ToolTip="Censor all account names everywhere — click any name to reveal it"
+                                              Checked="HideUsernames_Changed" Unchecked="HideUsernames_Changed"/>
+                                </StackPanel>
+                                <Button Content="Open Browser" Style="{StaticResource SecondaryBtn}" Padding="12,6" HorizontalAlignment="Right" Click="OpenSelectedBrowser_Click"/>
+                            </DockPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- RIGHT: Clean Join Server, Follow & Account Quick-Edit Panel -->
+                    <Border Grid.Column="2" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="14">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock x:Name="PlaceTitleLbl" Text="Place ID &amp; Server Join" FontSize="14" FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentColor}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <Button Content="Games / Favorites" Style="{StaticResource SmallActionBtn}" Padding="8,4" HorizontalAlignment="Right" Click="OpenGamesBrowser_Click"/>
+                                </DockPanel>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="SavedPlaceCombo" Height="30" SelectionChanged="SavedPlaceCombo_SelectionChanged" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="1" Content="Save Place" Style="{StaticResource SecondaryBtn}" Padding="10,5" Click="SavePlacePreset_Click"/>
+                                </Grid>
+
+                                <TextBlock Text="Place ID" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="JoinPlaceIdBox" Style="{StaticResource FieldBox}" Margin="0,0,0,10" LostFocus="JoinPlaceIdBox_LostFocus"/>
+
+                                <TextBlock Text="Job ID (Optional)" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="JoinJobIdBox" Style="{StaticResource FieldBox}" Margin="0,0,6,0" LostFocus="JoinJobIdBox_LostFocus"/>
+                                    <Button Grid.Column="1" Content="Clear" Style="{StaticResource SecondaryBtn}" Padding="10,5" Click="ClearJobId_Click"/>
+                                </Grid>
+
+                                <Button Content="Join Server (Selected)" Style="{StaticResource PrimaryBtn}" Height="36" FontSize="13" Margin="0,0,0,16" Click="JoinServer_Click"/>
+
+                                <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,0,0,14"/>
+
+                                <TextBlock Text="Follow User into Server" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,6"/>
+                                <Grid Margin="0,0,0,16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="86"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="FollowUsernameBox" Style="{StaticResource FieldBox}" Margin="0,0,6,0" ToolTip="Roblox Username to follow"/>
+                                    <Button Grid.Column="1" Content="Follow" Style="{StaticResource SecondaryBtn}" Click="FollowUser_Click"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,0,0,14"/>
+
+                                <TextBlock Text="Alias / Description for Selected" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,6"/>
+                                <TextBox x:Name="QuickMetaBox" Style="{StaticResource FieldBox}" Margin="0,0,0,8"/>
+                                <Grid Margin="0,0,0,16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="Set Alias" Style="{StaticResource SecondaryBtn}" Click="SetAlias_Click"/>
+                                    <Button Grid.Column="2" Content="Set Description" Style="{StaticResource SecondaryBtn}" Click="SetDescription_Click"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,0,0,14"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="Open Viewports" Style="{StaticResource SecondaryBtn}" Click="OpenViewportsPage_Click"/>
+                                    <Button Grid.Column="2" Content="Stop Selected" Style="{StaticResource SecondaryBtn}" Click="StopSelectedFleet_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+
+                <!-- PAGE 2: FULL-SCREEN EMBEDDED VIEWPORTS (MINI-GRID & FOCUS) -->
+                <Grid x:Name="PageViewports" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="EMBEDDED ROBLOX VIEWPORTS (Running Directly Inside App)" FontSize="13" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <CheckBox x:Name="GridToggleCheck" Content="Render Embedded Mini-Tiles" IsChecked="True" VerticalAlignment="Center"
+                                      Margin="0,0,14,0" Checked="GridToggle_Changed" Unchecked="GridToggle_Changed"/>
+                            <Button Content="Refresh Grid Layout" Style="{StaticResource SmallActionBtn}" Click="RefreshGrid_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Grid.Row="1" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <Grid>
+                            <ScrollViewer x:Name="MiniGridScroll" VerticalScrollBarVisibility="Auto">
+                                <WrapPanel x:Name="GridTilesWrap" Orientation="Horizontal"/>
+                            </ScrollViewer>
+
+                            <TextBlock x:Name="NoInstancesViewportBanner"
+                                       Text="No Roblox instances currently running.&#x0a;Start one or more accounts on Dashboard &amp; Join to view them here."
+                                       FontSize="13" Foreground="{DynamicResource TextMuted}"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="Collapsed"/>
+
+                            <Grid x:Name="FocusViewportPanel" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                            <TextBlock x:Name="FocusBannerLbl" Text="ENLARGED IN-APP VIEWPORT" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource AccentColor}"
+                                                       Cursor="Hand" ToolTip="Click to reveal / hide account name" MouseLeftButtonUp="FocusBannerLbl_MouseLeftButtonUp"/>
+                                            <TextBlock x:Name="FocusStatsLbl" Text="" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Content="Use Normally (Pop Out)" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0"
+                                                    ToolTip="Detach this window into a completely normal standalone Roblox window on your desktop"
+                                                    Click="FocusPopOutNormal_Click"/>
+                                            <Button Content="Back to Mini-Grid" Style="{StaticResource PrimaryBtn}" Click="Unfocus_Click"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border Grid.Row="1" Background="#000000" BorderBrush="{DynamicResource AccentColor}" BorderThickness="1.5" CornerRadius="6">
+                                    <controls:EmbeddedRobloxHost x:Name="FocusRobloxHost"/>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- PAGE 3: FULL TELEMETRY & RUNNING PROCESS DETAILS -->
+                <Grid x:Name="PageTelemetry" Visibility="Collapsed">
+                    <Border Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="2,0,2,10">
+                                <TextBlock Text="DETAILED TELEMETRY, VERSIONS &amp; PROCESS CONTROLS (Drag, Ctrl, or Shift to Multi-Select)" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Restart Selected" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Click="RestartSelectedTelemetry_Click"/>
+                                    <Button Content="Stop Selected" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Click="StopSelectedTelemetry_Click"/>
+                                    <Button Content="Start All Enabled" Style="{StaticResource PrimaryBtn}" Click="StartAll_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <Grid Grid.Row="1">
+                                <DataGrid x:Name="TelemetryGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                          AlternationCount="2" Background="Transparent" BorderThickness="0"
+                                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderColor}" HeadersVisibility="Column"
+                                          SelectionMode="Extended" SelectionUnit="FullRow">
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Restart Selected" Click="RestartSelectedTelemetry_Click"/>
+                                            <MenuItem Header="Stop Selected" Click="StopSelectedTelemetry_Click"/>
+                                            <Separator/>
+                                            <MenuItem Header="Use Selected Window(s) Normally (Pop Out)" Click="CtxTelemetryNormalWindow_Click"/>
+                                            <MenuItem Header="Embed Selected Window(s) Back in Fleet" Click="CtxTelemetryEmbedWindow_Click"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+                                    <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Account" Width="140" SortMemberPath="AccountName">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding VisibleAccountName}"
+                                                        Style="{StaticResource RevealNameBtn}"
+                                                        IsHitTestVisible="{Binding HideUsernames}"
+                                                        Click="RevealAccountName_Click"
+                                                        ToolTip="Click to reveal / hide account name"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding PidDisplay}" Width="65"/>
+                                    <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}" Width="78"/>
+                                    <DataGridTextColumn Header="Version" Binding="{Binding RobloxVersion}" Width="170"/>
+                                    <DataGridTextColumn Header="Executor" Binding="{Binding ExecutorBadge}" Width="120"/>
+                                    <DataGridTextColumn Header="RAM" Binding="{Binding RamDisplay}" Width="72"/>
+                                    <DataGridTextColumn Header="CPU" Binding="{Binding CpuDisplay}" Width="62"/>
+                                    <DataGridTextColumn Header="PlaceId" Binding="{Binding PlaceDisplay}" Width="105"/>
+                                    <DataGridTextColumn Header="Status Details" Binding="{Binding StatusDetail}" Width="*"/>
+                                    <DataGridTemplateColumn Header="Actions" Width="245">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button Content="Focus" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" Click="RowFocus_Click"/>
+                                                    <Button Content="{Binding NormalButtonText}" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" Click="RowToggleNormalWindow_Click"/>
+                                                    <Button Content="Restart" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" Click="RowRestart_Click"/>
+                                                    <Button Content="Stop" Style="{StaticResource SmallActionBtn}" Click="RowStop_Click"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                                <Canvas x:Name="TelemetrySelectionOverlay" IsHitTestVisible="False" ClipToBounds="True">
+                                    <Border x:Name="TelemetrySelectionMarquee" Visibility="Collapsed"
+                                            Background="#337C5CFF" BorderBrush="{DynamicResource AccentColor}" BorderThickness="1" CornerRadius="2"/>
+                                </Canvas>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- PAGE 4: WEAO & RDD VERSION MANAGER -->
+                <Grid x:Name="PageVersions" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="WEAO / RDD Deployment Manager (https://rdd.weao.gg/)" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                                <TextBlock x:Name="WeaoDetailLbl" Text="Fetching live Roblox &amp; Potassium versions..." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Refresh WEAO" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Click="RefreshWeao_Click"/>
+                                <Button Content="Download Custom Hash" Style="{StaticResource PrimaryBtn}" Click="DownloadCustomHash_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="260"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Custom Version Hash:" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Margin="0,0,8,0"/>
+                            <TextBox x:Name="CustomHashBox" Grid.Column="1" Style="{StaticResource FieldBox}" Text="version-a6be0dc9d0dd480e" Margin="0,0,10,0"/>
+                            <TextBlock x:Name="DownloadStatusLbl" Grid.Column="2" Text="Idle" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,12,0"/>
+                            <ProgressBar x:Name="DownloadProgressBar" Grid.Column="3" Height="14" Minimum="0" Maximum="100" Value="0" Background="{DynamicResource BgCard}" Foreground="{DynamicResource AccentColor}"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="2" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="8">
+                        <DataGrid x:Name="VersionsGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                  AlternationCount="2" Background="Transparent" BorderThickness="0"
+                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderColor}" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Version Hash" Binding="{Binding VersionHash}" Width="210"/>
+                                <DataGridTextColumn Header="Client Version" Binding="{Binding ClientVersion}" Width="165"/>
+                                <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="190"/>
+                                <DataGridCheckBoxColumn Header="Installed" Binding="{Binding IsInstalled}" Width="75"/>
+                                <DataGridTextColumn Header="Local Path" Binding="{Binding InstalledPath}" Width="*"/>
+                                <DataGridTemplateColumn Header="Actions" Width="220">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="Download" Style="{StaticResource SmallActionBtn}" Margin="0,0,6,0" Click="DownloadRowVersion_Click"/>
+                                                <Button Content="Set Global Default" Style="{StaticResource SmallActionBtn}" Click="SetGlobalVersion_Click"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- PAGE 5: POTASSIUM REPLICA TAB -->
+                <Grid x:Name="PageExecutor" Visibility="Collapsed">
+                    <controls:PotassiumReplicaView x:Name="PotassiumView"/>
+                </Grid>
+
+                <!-- PAGE 6: WATCHDOG LOGS -->
+                <Grid x:Name="PageWatchdog" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                        <WrapPanel Orientation="Horizontal">
+                            <CheckBox x:Name="WatchdogEnabledChk" Content="Smart Watchdog Enabled" Margin="0,0,18,6" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                            <CheckBox x:Name="NetDetectChk" Content="Internet Outage Memory + Soft Rejoin" Margin="0,0,18,6" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                            <TextBlock Text="Home-Menu Timeout (s):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Margin="0,0,6,6"/>
+                            <TextBox x:Name="HomeTimeoutBox" Width="54" Style="{StaticResource FieldBox}" Margin="0,0,16,6" LostFocus="PerfText_LostFocus"/>
+                            <TextBlock Text="Soft Reconnect Grace (s):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Margin="0,0,6,6"/>
+                            <TextBox x:Name="SoftGraceBox" Width="54" Style="{StaticResource FieldBox}" Margin="0,0,16,6" LostFocus="PerfText_LostFocus"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="WATCHDOG &amp; RECOVERY TIMELINE" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,8"/>
+                            <ListBox x:Name="WatchdogLogList" Grid.Row="1" DisplayMemberPath="DisplayText"
+                                     Background="{DynamicResource EditorBg}" Foreground="{DynamicResource EditorFg}"
+                                     BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" FontFamily="Consolas" FontSize="12"
+                                     PreviewMouseLeftButtonUp="WatchdogLogList_PreviewMouseLeftButtonUp"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- PAGE 7: POTASSIUM THEMES, PERFORMANCE & API -->
+                <Grid x:Name="PageThemes" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.25*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock Text="POTASSIUM &amp; DEVELOPER THEMES (20 Built-in + Custom JSON)" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Open Themes Folder" Style="{StaticResource SmallActionBtn}" Margin="0,0,6,0" Click="OpenThemesFolder_Click"/>
+                                    <Button Content="Reload JSON" Style="{StaticResource SmallActionBtn}" Click="ReloadThemes_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <WrapPanel x:Name="ThemesWrapPanel" Orientation="Horizontal"/>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="RESOURCE &amp; PERFORMANCE SETTINGS" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,10"/>
+                                    <CheckBox x:Name="HideUsernamesSettingsChk" Content="Censor Account Names Everywhere (Click Name to Reveal)" Margin="0,0,0,8"
+                                              ToolTip="Hides all account names across Fleet Studio until you click a name to reveal it"
+                                              Checked="HideUsernames_Changed" Unchecked="HideUsernames_Changed"/>
+                                    <CheckBox x:Name="EcoQosChk" Content="Windows Efficiency Mode (EcoQoS) for Background" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                                    <CheckBox x:Name="LowPrioChk" Content="Below-Normal CPU Priority for Background" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                                    <CheckBox x:Name="TrimMemChk" Content="Periodic Memory / Working-Set Trimming" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                                    <CheckBox x:Name="Disable3dChk" Content="Disable 3D Rendering in Background (Executor)" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                                    <CheckBox x:Name="MuteAudioChk" Content="Mute Audio in Background" Margin="0,0,0,12" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="BG FPS Cap" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="BgFpsBox" Style="{StaticResource FieldBox}" LostFocus="PerfText_LostFocus"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Focus FPS Cap" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="FocusFpsBox" Style="{StaticResource FieldBox}" LostFocus="PerfText_LostFocus"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Stagger (sec)" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="StaggerBox" Style="{StaticResource FieldBox}" LostFocus="PerfText_LostFocus"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="14">
+                                <StackPanel>
+                                    <TextBlock Text="ANTIGRAVITY MCP &amp; REST API" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="ApiEndpointLbl" Text="HTTP API: http://127.0.0.1:48910/" FontSize="12" Foreground="{DynamicResource StatusSuccess}" Margin="0,0,0,8"/>
+                                    <TextBox x:Name="McpSnippetBox" IsReadOnly="True" AcceptsReturn="True" Height="130" FontFamily="Consolas" FontSize="11"
+                                             Background="{DynamicResource EditorBg}" Foreground="{DynamicResource EditorFg}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Padding="8"/>
+                                    <Button Content="Copy Antigravity MCP Config" Style="{StaticResource PrimaryBtn}" Margin="0,10,0,0" Click="CopyMcpConfig_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- BOTTOM STATUSBAR -->
+        <Border Grid.Row="2" Background="{DynamicResource BgSidebar}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0" Padding="12,0">
+            <DockPanel VerticalAlignment="Center">
+                <TextBlock x:Name="FooterStatusLbl" Text="Ready · Multi-Roblox Mutex Active" FontSize="11" Foreground="{DynamicResource TextSecondary}" DockPanel.Dock="Left"/>
+                <TextBlock x:Name="FooterRightLbl" Text="WEAO + rdd.weao.gg + Potassium IPC" FontSize="11" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
