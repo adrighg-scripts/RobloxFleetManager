@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using RobloxFleetManager.Models;
+using RobloxFleetManager.Native;
 
 namespace RobloxFleetManager.Services;
 
@@ -290,30 +291,303 @@ public sealed class BridgeServer : IDisposable
                 long placeId = bodyJson.TryGetProperty("placeId", out var pl) && pl.TryGetInt64(out long pv) ? pv : 0;
                 string? jobId = bodyJson.TryGetProperty("jobId", out var j) ? j.GetString() : null;
                 long followUserId = bodyJson.TryGetProperty("followUserId", out var fu) && fu.TryGetInt64(out long fuv) ? fuv : 0;
-                var inst = FindInstanceByTarget(target);
-                if (inst == null) { await WriteJsonAsync(res, 404, new { error = "Account not found" }); return; }
-                bool ok = await _manager.LaunchAccountAsync(inst.AccountId, placeId, jobId, followUserId);
-                await WriteJsonAsync(res, ok ? 200 : 500, new { ok, accountId = inst.AccountId, pid = inst.Pid, status = inst.StatusDetail });
+
+                var targets = ResolveTargetAccounts(target);
+                if (targets.Count == 0) { await WriteJsonAsync(res, 404, new { error = "Account or group not found" }); return; }
+
+                if (targets.Count == 1 && !target.StartsWith("group:", StringComparison.OrdinalIgnoreCase) && !target.Equals("all", StringComparison.OrdinalIgnoreCase))
+                {
+                    var single = targets[0];
+                    bool ok = await _manager.LaunchAccountAsync(single.AccountId, placeId, jobId, followUserId);
+                    await WriteJsonAsync(res, ok ? 200 : 500, new { ok, accountId = single.AccountId, pid = single.Pid, status = single.StatusDetail });
+                    return;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    int stagger = Math.Clamp(_configStore.Config.StaggerLaunchSeconds, 1, 60);
+                    for (int idx = 0; idx < targets.Count; idx++)
+                    {
+                        if (_cts.IsCancellationRequested) break;
+                        try { await _manager.LaunchAccountAsync(targets[idx].AccountId, placeId, jobId, followUserId); } catch { }
+                        if (idx + 1 < targets.Count)
+                            try { await Task.Delay(TimeSpan.FromSeconds(stagger), _cts.Token); } catch { break; }
+                    }
+                });
+                await WriteJsonAsync(res, 200, new { ok = true, queuedCount = targets.Count, accounts = targets.Select(a => a.AccountName) });
                 return;
             }
 
             if (path == "/api/stop" && req.HttpMethod == "POST" && hasJson)
             {
                 string target = bodyJson.TryGetProperty("target", out var t) ? (t.GetString() ?? "") : "";
-                var inst = FindInstanceByTarget(target);
-                if (inst == null) { await WriteJsonAsync(res, 404, new { error = "Account not found" }); return; }
-                _manager.KillInstance(inst.AccountId, clearDesired: true, reason: "Stopped via API");
-                await WriteJsonAsync(res, 200, new { ok = true, accountId = inst.AccountId });
+                var targets = ResolveTargetAccounts(target);
+                if (targets.Count == 0) { await WriteJsonAsync(res, 404, new { error = "Account or group not found" }); return; }
+                foreach (var item in targets)
+                    _manager.KillInstance(item.AccountId, clearDesired: true, reason: "Stopped via Remote API");
+                await WriteJsonAsync(res, 200, new { ok = true, stoppedCount = targets.Count });
                 return;
             }
 
             if (path == "/api/restart" && req.HttpMethod == "POST" && hasJson)
             {
                 string target = bodyJson.TryGetProperty("target", out var t) ? (t.GetString() ?? "") : "";
+                var targets = ResolveTargetAccounts(target);
+                if (targets.Count == 0) { await WriteJsonAsync(res, 404, new { error = "Account or group not found" }); return; }
+                if (targets.Count == 1)
+                {
+                    await _manager.RestartInstanceAsync(targets[0].AccountId, "Restarted via Remote API");
+                    await WriteJsonAsync(res, 200, new { ok = true, accountId = targets[0].AccountId, pid = targets[0].Pid });
+                    return;
+                }
+                _ = Task.Run(async () =>
+                {
+                    foreach (var item in targets)
+                    {
+                        if (_cts.IsCancellationRequested) break;
+                        try { await _manager.RestartInstanceAsync(item.AccountId, "Restarted via Remote API"); } catch { }
+                    }
+                });
+                await WriteJsonAsync(res, 200, new { ok = true, restartedCount = targets.Count });
+                return;
+            }
+
+            if (path == "/api/accounts" && req.HttpMethod == "GET")
+            {
+                var cfg = _configStore.Config;
+                var exec = ExecutorDiscoveryService.GetActiveProfile(cfg);
+                var accounts = cfg.Accounts.Select(a =>
+                {
+                    var inst = _manager.FindByAccountId(a.Id);
+                    return new
+                    {
+                        accountId = a.Id,
+                        username = a.Username,
+                        displayName = a.DisplayName,
+                        alias = a.Alias,
+                        userId = a.UserId,
+                        groupName = string.IsNullOrWhiteSpace(a.GroupName) ? "Default" : a.GroupName,
+                        enabled = a.Enabled,
+                        autoStartOnLaunch = a.AutoStartOnLaunch,
+                        alwaysNormalMode = a.AlwaysNormalMode,
+                        autoRestart = a.AutoRestart,
+                        targetPlaceId = a.TargetPlaceId,
+                        privateServerUrl = a.PrivateServerUrl,
+                        executorMode = a.ExecutorMode.ToString(),
+                        isClean = a.IsCleanIsolated,
+                        hasCookie = a.HasCookie,
+                        pid = inst?.Pid ?? 0,
+                        status = inst?.Status.ToString() ?? "Stopped",
+                        statusDetail = inst?.StatusDetail ?? "Offline",
+                        placeId = inst?.PlaceId ?? 0,
+                        jobId = inst?.JobId ?? string.Empty,
+                        ramMb = Math.Round(inst?.RamMb ?? 0, 1),
+                        cpuPercent = Math.Round(inst?.CpuPercent ?? 0, 2),
+                        executorConnected = inst?.ExecutorConnected ?? false,
+                        focused = inst?.IsFocused ?? false,
+                        normalWindow = inst?.IsNormalWindow ?? false,
+                        uptime = inst?.UptimeText ?? "--"
+                    };
+                });
+                var groups = cfg.Accounts
+                    .Select(a => string.IsNullOrWhiteSpace(a.GroupName) ? "Default" : a.GroupName.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(g => g, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                await WriteJsonAsync(res, 200, new
+                {
+                    defaultPlaceId = cfg.DefaultPlaceId,
+                    savedPlaces = cfg.SavedPlaces,
+                    groups,
+                    activeExecutor = exec == null ? null : new { exec.Id, exec.Name, exec.ScriptsPath, exec.AutoexecPath },
+                    accounts
+                });
+                return;
+            }
+
+            if (path == "/api/scripts" && req.HttpMethod == "GET")
+            {
+                var cfg = _configStore.Config;
+                var exec = ExecutorDiscoveryService.GetActiveProfile(cfg);
+                string scriptsDir = exec?.ScriptsPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Potassium", "scripts");
+                string autoexecDir = exec?.AutoexecPath ?? cfg.PotassiumAutoexecPath;
+
+                static object ListDir(string dir, string kind)
+                {
+                    if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return Array.Empty<object>();
+                    return Directory.GetFiles(dir)
+                        .Where(f => {
+                            string ext = Path.GetExtension(f).ToLowerInvariant();
+                            return ext is ".lua" or ".luau" or ".txt";
+                        })
+                        .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+                        .Select(f =>
+                        {
+                            var fi = new FileInfo(f);
+                            return (object)new { folder = kind, name = fi.Name, bytes = fi.Length, modifiedUtc = fi.LastWriteTimeUtc };
+                        })
+                        .ToArray();
+                }
+
+                await WriteJsonAsync(res, 200, new
+                {
+                    scriptsPath = scriptsDir,
+                    autoexecPath = autoexecDir,
+                    scripts = ListDir(scriptsDir, "scripts"),
+                    autoexec = ListDir(autoexecDir, "autoexec")
+                });
+                return;
+            }
+
+            if (path == "/api/scripts/read" && req.HttpMethod == "GET")
+            {
+                string folder = (req.QueryString["folder"] ?? "scripts").Trim().ToLowerInvariant();
+                string name = Path.GetFileName(req.QueryString["name"] ?? "");
+                string? targetFile = ResolveScriptFilePath(folder, name);
+                if (targetFile == null || !File.Exists(targetFile))
+                {
+                    await WriteJsonAsync(res, 404, new { error = "Script not found" });
+                    return;
+                }
+                string content = await File.ReadAllTextAsync(targetFile);
+                await WriteJsonAsync(res, 200, new { ok = true, folder, name, content });
+                return;
+            }
+
+            if (path == "/api/scripts/save" && req.HttpMethod == "POST" && hasJson)
+            {
+                string folder = (bodyJson.TryGetProperty("folder", out var fEl) ? fEl.GetString() : "scripts") ?? "scripts";
+                string name = Path.GetFileName((bodyJson.TryGetProperty("name", out var nEl) ? nEl.GetString() : "") ?? "");
+                string content = (bodyJson.TryGetProperty("content", out var cEl) ? cEl.GetString() : "") ?? "";
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    await WriteJsonAsync(res, 400, new { error = "Missing file name" });
+                    return;
+                }
+                if (!name.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) &&
+                    !name.EndsWith(".luau", StringComparison.OrdinalIgnoreCase) &&
+                    !name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                    name += ".lua";
+
+                string? targetFile = ResolveScriptFilePath(folder.Trim().ToLowerInvariant(), name);
+                if (targetFile == null)
+                {
+                    await WriteJsonAsync(res, 400, new { error = "Invalid target folder" });
+                    return;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(targetFile)!);
+                await File.WriteAllTextAsync(targetFile, content);
+                await WriteJsonAsync(res, 200, new { ok = true, folder, name });
+                return;
+            }
+
+            if (path == "/api/viewport" && req.HttpMethod == "GET")
+            {
+                string target = req.QueryString["target"] ?? "";
                 var inst = FindInstanceByTarget(target);
-                if (inst == null) { await WriteJsonAsync(res, 404, new { error = "Account not found" }); return; }
-                await _manager.RestartInstanceAsync(inst.AccountId, "Restarted via API");
-                await WriteJsonAsync(res, 200, new { ok = true, accountId = inst.AccountId, pid = inst.Pid });
+                if (inst == null || inst.Pid <= 0)
+                {
+                    await WriteJsonAsync(res, 404, new { error = "Running instance not found" });
+                    return;
+                }
+                if (inst.Hwnd == 0 || !Win32Interop.IsWindow(inst.Hwnd))
+                    inst.Hwnd = Win32Interop.FindMainRobloxWindow(inst.Pid);
+                if (inst.Hwnd == 0)
+                {
+                    await WriteJsonAsync(res, 404, new { error = "Roblox window handle unavailable" });
+                    return;
+                }
+
+                if (req.QueryString["focus"] == "1" && !inst.IsFocused)
+                    _manager.FocusInstance(inst.AccountId);
+
+                int width = int.TryParse(req.QueryString["w"], out int wParsed) ? Math.Clamp(wParsed, 320, 1920) : 960;
+                int quality = int.TryParse(req.QueryString["q"], out int qParsed) ? Math.Clamp(qParsed, 30, 95) : 70;
+                byte[]? jpeg = RemoteControlInterop.CaptureWindowJpeg(inst.Hwnd, width, quality);
+                if (jpeg == null || jpeg.Length == 0)
+                {
+                    await WriteJsonAsync(res, 503, new { error = "Capture temporarily unavailable" });
+                    return;
+                }
+                res.StatusCode = 200;
+                res.ContentType = "image/jpeg";
+                res.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+                res.ContentLength64 = jpeg.Length;
+                await res.OutputStream.WriteAsync(jpeg);
+                res.OutputStream.Close();
+                return;
+            }
+
+            if (path == "/api/input" && req.HttpMethod == "POST" && hasJson)
+            {
+                string target = bodyJson.TryGetProperty("target", out var tEl) ? (tEl.GetString() ?? "") : "";
+                var inst = FindInstanceByTarget(target);
+                if (inst == null || inst.Pid <= 0)
+                {
+                    await WriteJsonAsync(res, 404, new { error = "Running instance not found" });
+                    return;
+                }
+                if (inst.Hwnd == 0 || !Win32Interop.IsWindow(inst.Hwnd))
+                    inst.Hwnd = Win32Interop.FindMainRobloxWindow(inst.Pid);
+                if (inst.Hwnd == 0)
+                {
+                    await WriteJsonAsync(res, 404, new { error = "Roblox window handle unavailable" });
+                    return;
+                }
+
+                if (!inst.IsFocused)
+                    _manager.FocusInstance(inst.AccountId);
+
+                string kind = (bodyJson.TryGetProperty("kind", out var kEl) ? kEl.GetString() : "click") ?? "click";
+                string kindLower = kind.Trim().ToLowerInvariant();
+                nint hwnd = inst.Hwnd;
+
+                switch (kindLower)
+                {
+                    case "click":
+                    case "dblclick":
+                    case "mousedown":
+                    case "mouseup":
+                    case "mousemove":
+                    case "wheel":
+                    case "mousedrag_rel":
+                    {
+                        double x = bodyJson.TryGetProperty("x", out var xEl) && xEl.TryGetDouble(out double xv) ? xv : 0.5;
+                        double y = bodyJson.TryGetProperty("y", out var yEl) && yEl.TryGetDouble(out double yv) ? yv : 0.5;
+                        string button = (bodyJson.TryGetProperty("button", out var bEl) ? bEl.GetString() : "left") ?? "left";
+                        int dx = bodyJson.TryGetProperty("dx", out var dxEl) && dxEl.TryGetInt32(out int dxv) ? dxv : 0;
+                        int dy = bodyJson.TryGetProperty("dy", out var dyEl) && dyEl.TryGetInt32(out int dyv) ? dyv : 0;
+                        int delta = bodyJson.TryGetProperty("delta", out var dEl) && dEl.TryGetInt32(out int dv) ? dv : 0;
+                        RemoteControlInterop.SendMouseAction(hwnd, kindLower, x, y, button, dx, dy, delta);
+                        break;
+                    }
+                    case "keydown":
+                    case "keyup":
+                    case "keypress":
+                    {
+                        string key = (bodyJson.TryGetProperty("key", out var keyEl) ? keyEl.GetString() : "") ?? "";
+                        RemoteControlInterop.SendKeyAction(hwnd, key, kindLower);
+                        break;
+                    }
+                    case "type":
+                    {
+                        string text = (bodyJson.TryGetProperty("text", out var txtEl) ? txtEl.GetString() : "") ?? "";
+                        bool chat = bodyJson.TryGetProperty("openChat", out var chEl) && chEl.ValueKind == JsonValueKind.True;
+                        bool enter = !bodyJson.TryGetProperty("pressEnter", out var enEl) || enEl.ValueKind != JsonValueKind.False;
+                        RemoteControlInterop.SendText(hwnd, text, chat, enter);
+                        break;
+                    }
+                    case "reset_keys":
+                        RemoteControlInterop.ReleaseMovementAndModifiers(hwnd);
+                        break;
+                    case "park":
+                        RemoteControlInterop.ReleaseMovementAndModifiers(hwnd);
+                        _manager.FocusInstance(null);
+                        break;
+                }
+
+                await WriteJsonAsync(res, 200, new { ok = true });
                 return;
             }
 
@@ -453,6 +727,47 @@ public sealed class BridgeServer : IDisposable
                 return _manager.FindByAccountName(uname);
         }
         return null;
+    }
+
+    private List<InstanceState> ResolveTargetAccounts(string target)
+    {
+        if (string.IsNullOrWhiteSpace(target)) return new List<InstanceState>();
+        if (target.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            return _manager.Instances
+                .Where(i => {
+                    var acc = _configStore.Config.Accounts.FirstOrDefault(a => a.Id == i.AccountId);
+                    return acc?.Enabled != false;
+                })
+                .ToList();
+        }
+        if (target.StartsWith("group:", StringComparison.OrdinalIgnoreCase))
+        {
+            string grp = target["group:".Length..].Trim();
+            return _manager.Instances
+                .Where(i => {
+                    string g = string.IsNullOrWhiteSpace(i.GroupName) ? "Default" : i.GroupName.Trim();
+                    var acc = _configStore.Config.Accounts.FirstOrDefault(a => a.Id == i.AccountId);
+                    return (acc?.Enabled != false) && g.Equals(grp, StringComparison.OrdinalIgnoreCase);
+                })
+                .ToList();
+        }
+        var single = FindInstanceByTarget(target);
+        return single != null ? new List<InstanceState> { single } : new List<InstanceState>();
+    }
+
+    private string? ResolveScriptFilePath(string folderKind, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return null;
+        var cfg = _configStore.Config;
+        var exec = ExecutorDiscoveryService.GetActiveProfile(cfg);
+        string baseDir = folderKind == "autoexec"
+            ? (exec?.AutoexecPath ?? cfg.PotassiumAutoexecPath)
+            : (exec?.ScriptsPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Potassium", "scripts"));
+        if (string.IsNullOrWhiteSpace(baseDir)) return null;
+        string fullBase = Path.GetFullPath(baseDir);
+        string candidate = Path.GetFullPath(Path.Combine(fullBase, Path.GetFileName(fileName)));
+        return candidate.StartsWith(fullBase, StringComparison.OrdinalIgnoreCase) ? candidate : null;
     }
 
     private InstanceState? FindInstanceByTarget(string target)
