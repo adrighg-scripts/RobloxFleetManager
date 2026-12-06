@@ -17,6 +17,8 @@ build-*/
 
 # Runtime & user data (never commit cookies or local configs)
 config.json
+remote-portal.json
+portal-config.json
 IsolatedProfiles/
 Logs/
 Versions/

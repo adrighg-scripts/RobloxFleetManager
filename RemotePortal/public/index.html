@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Roblox Fleet Studio · Remote Control</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="apple-touch-icon" href="/icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card glass">
+      <div class="brand-hero">
+        <img src="/icon.png" alt="Fleet Logo" class="brand-logo" />
+        <div>
+          <h1>Fleet Studio Remote</h1>
+          <p class="muted">Self-Hosted Web Portal</p>
+        </div>
+      </div>
+      <p class="login-desc">Secure remote access to your Roblox Fleet — launch accounts, execute Luau scripts, and control live viewports from desktop or mobile browsers.</p>
+      <form id="loginForm" class="login-form">
+        <label class="field-label" for="loginPassword">Portal Password</label>
+        <input id="loginPassword" type="password" class="input" placeholder="Enter portal password..." autocomplete="current-password" required />
+        <button id="loginBtn" type="submit" class="btn btn-primary btn-lg">Unlock Portal</button>
+      </form>
+      <div id="loginError" class="alert-error hidden"></div>
+    </div>
+  </section>
+
+  <!-- MAIN PORTAL SHELL -->
+  <div id="appShell" class="app-shell hidden">
+    <aside class="sidebar glass">
+      <div class="sidebar-head">
+        <img src="/icon.png" alt="Fleet" class="sidebar-logo" />
+        <div>
+          <div class="sidebar-title">Fleet Studio</div>
+          <div class="sidebar-sub" id="pcNameLabel">Host Online</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="accounts"><span class="nav-dot"></span><span>Accounts &amp; Launch</span></button>
+        <button class="nav-item" data-tab="remote"><span class="nav-dot"></span><span>Remote Control</span></button>
+        <button class="nav-item" data-tab="scripts"><span class="nav-dot"></span><span>Scripts &amp; Executor</span></button>
+        <button class="nav-item" data-tab="games"><span class="nav-dot"></span><span>Games Search</span></button>
+        <button class="nav-item" data-tab="logs"><span class="nav-dot"></span><span>Logs &amp; Security</span></button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="host-pill">
+          <div class="host-row">
+            <span class="status-badge offline" id="fleetBadge">Checking...</span>
+            <span class="mono-sm" id="fleetStatsMini">--</span>
+          </div>
+          <button id="startFleetBtn" class="btn btn-accent btn-sm hidden">Start Fleet on PC</button>
+        </div>
+        <button id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="mobile-header glass">
+        <div class="mh-left">
+          <img src="/icon.png" alt="" class="mh-logo" />
+          <div>
+            <div class="mh-title">Fleet Remote</div>
+            <div class="mh-sub" id="mobileHostSub">Connecting...</div>
+          </div>
+        </div>
+        <div class="mh-actions">
+          <span class="status-badge offline" id="mobileFleetBadge">...</span>
+          <button id="mobileStartFleetBtn" class="btn btn-accent btn-xs hidden">Start Fleet</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: ACCOUNTS -->
+      <section id="tab-accounts" class="tab-panel active">
+        <div class="section-head">
+          <div>
+            <h2>Accounts &amp; Fleet Control</h2>
+            <p class="muted" id="fleetSummaryLine">Loading live status...</p>
+          </div>
+          <div class="head-actions">
+            <button id="launchAllBtn" class="btn btn-primary">Launch All</button>
+            <button id="stopAllBtn" class="btn btn-danger">Stop All</button>
+          </div>
+        </div>
+
+        <div class="card glass target-bar">
+          <div class="target-grid">
+            <div class="field-group">
+              <label class="field-label">Target Place ID / Preset</label>
+              <div class="input-combo">
+                <input id="launchPlaceInput" type="text" class="input" placeholder="Default Place ID or leave empty..." />
+                <select id="savedPlacesSelect" class="input select-sm">
+                  <option value="">Saved Places...</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Server Job ID (Optional)</label>
+              <input id="launchJobInput" type="text" class="input" placeholder="Optional Job ID..." />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Group</label>
+              <div class="input-combo">
+                <select id="groupFilterSelect" class="input">
+                  <option value="all">All Groups</option>
+                </select>
+                <button id="launchGroupBtn" class="btn btn-secondary">Launch Group</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi glass"><span class="kpi-lbl">Running</span><strong id="kpiRunning">0</strong></div>
+          <div class="kpi glass"><span class="kpi-lbl">Bridge Ready</span><strong id="kpiBridge">0</strong></div>
+          <div class="kpi glass"><span class="kpi-lbl">Fleet RAM</span><strong id="kpiRam">0 MB</strong></div>
+          <div class="kpi glass"><span class="kpi-lbl">WEAO Version</span><strong id="kpiWeao">--</strong></div>
+        </div>
+
+        <div id="accountsGrid" class="accounts-grid"></div>
+      </section>
+
+      <!-- TAB 2: REMOTE CONTROL -->
+      <section id="tab-remote" class="tab-panel">
+        <div class="remote-topbar glass">
+          <div class="remote-switcher" id="remoteAccountChips">
+            <span class="muted">No running instance</span>
+          </div>
+          <div class="remote-toolbar">
+            <span class="stream-stat" id="streamStat">Ready</span>
+            <select id="streamQualitySelect" class="input select-xs">
+              <option value="0:92">Ultra · Original</option>
+              <option value="1600:90">Crisp · 900p</option>
+              <option value="1280:85" selected>HD · 720p</option>
+              <option value="960:76">Lite · 540p</option>
+            </select>
+            <button id="toggleInputModeBtn" class="btn btn-secondary btn-xs" title="Background mode leaves your desktop cursor free">Mouse: Free (BG)</button>
+            <button id="togglePadsBtn" class="btn btn-secondary btn-xs" title="Toggle virtual touch joystick and buttons">Pads: OFF</button>
+            <button id="toggleKbBtn" class="btn btn-secondary btn-xs" title="Capture desktop keyboard">Keyboard: OFF</button>
+            <button id="parkWindowBtn" class="btn btn-ghost btn-xs" title="Park window offscreen on host PC">Offscreen</button>
+            <button id="fullscreenRemoteBtn" class="btn btn-primary btn-xs">Fullscreen</button>
+          </div>
+        </div>
+
+        <div id="remoteStage" class="remote-stage glass">
+          <div class="viewport-wrap" id="viewportWrap">
+            <img id="remoteFrame" class="remote-frame" alt="Live Roblox Stream" draggable="false" />
+            <div id="remotePlaceholder" class="remote-placeholder">
+              <p>Select a running Roblox account above to start live video &amp; remote control.</p>
+            </div>
+
+            <div id="touchOverlay" class="touch-overlay hidden">
+              <div id="joystickZone" class="joystick-zone" title="WASD Joystick">
+                <div class="joystick-base"><div id="joystickKnob" class="joystick-knob"></div></div>
+              </div>
+              <div class="touch-actions">
+                <div class="action-row">
+                  <button class="touch-btn" data-key="Escape">ESC</button>
+                  <button class="touch-btn" data-key="Shift">SHIFT</button>
+                  <button class="touch-btn" data-wheel="240">Zoom +</button>
+                  <button class="touch-btn" data-wheel="-240">Zoom -</button>
+                </div>
+                <div class="action-row">
+                  <button class="touch-btn" data-key="R">R</button>
+                  <button class="touch-btn touch-e" data-key="E">E</button>
+                  <button class="touch-btn touch-jump" data-key="Space">JUMP</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="remote-quickbar">
+            <form id="remoteChatForm" class="quick-form">
+              <input id="remoteChatInput" type="text" class="input" placeholder="Send Roblox chat message..." />
+              <button type="submit" class="btn btn-secondary btn-sm">Send Chat</button>
+            </form>
+            <form id="remoteQuickLuaForm" class="quick-form">
+              <input id="remoteQuickLuaInput" type="text" class="input mono-input" placeholder='Quick Lua e.g. print("hi")' />
+              <button type="submit" class="btn btn-primary btn-sm">Run Lua</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SCRIPTS -->
+      <section id="tab-scripts" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>Executor Studio &amp; Scripts</h2>
+            <p class="muted" id="executorInfoLabel">Waiting for executor...</p>
+          </div>
+          <div class="head-actions">
+            <select id="execTargetSelect" class="input"><option value="all">All Allowed Accounts</option></select>
+            <button id="executeScriptBtn" class="btn btn-primary">Execute</button>
+          </div>
+        </div>
+
+        <div class="scripts-layout">
+          <div class="card glass script-sidebar">
+            <div class="card-head">
+              <h3>Saved Scripts</h3>
+              <button id="refreshScriptsBtn" class="btn btn-ghost btn-xs">Refresh</button>
+            </div>
+            <div id="scriptsList" class="scripts-list"></div>
+          </div>
+
+          <div class="card glass script-editor-card">
+            <div class="editor-top">
+              <input id="scriptFileName" type="text" class="input" placeholder="filename.lua" />
+              <select id="scriptFolderSelect" class="input select-xs">
+                <option value="scripts">scripts/</option>
+                <option value="autoexec">autoexec/</option>
+              </select>
+              <button id="saveScriptBtn" class="btn btn-secondary btn-sm">Save</button>
+            </div>
+            <textarea id="luaEditor" class="lua-editor" spellcheck="false" placeholder="-- Enter Lua / Luau script here..."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: GAMES -->
+      <section id="tab-games" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>Games Search</h2>
+            <p class="muted">Search Roblox games and launch accounts straight in.</p>
+          </div>
+        </div>
+        <div class="card glass search-card">
+          <form id="gameSearchForm" class="search-form">
+            <input id="gameSearchInput" type="text" class="input" placeholder="Search game title..." />
+            <button type="submit" class="btn btn-primary">Search</button>
+          </form>
+        </div>
+        <div id="gamesResultsGrid" class="games-grid"></div>
+      </section>
+
+      <!-- TAB 5: LOGS & SECURITY -->
+      <section id="tab-logs" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>Logs, Mobile App &amp; Security</h2>
+            <p class="muted">Install as a mobile PWA or update your portal password.</p>
+          </div>
+          <button id="refreshLogsBtn" class="btn btn-secondary btn-sm">Refresh Logs</button>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card glass">
+            <h3>Install Mobile Web App (PWA)</h3>
+            <p class="muted">Install this portal directly to your phone's Home Screen for fullscreen mobile control.</p>
+            <div class="btn-row">
+              <button id="installPwaBtn" class="btn btn-primary hidden">Install Web App</button>
+            </div>
+            <p class="hint-text">Tip: In Chrome/Edge on Android or Safari on iOS, choose "Add to Home Screen".</p>
+          </div>
+
+          <div class="card glass">
+            <h3>Change Portal Password</h3>
+            <form id="changePwForm" class="stack-form">
+              <input id="curPwInput" type="password" class="input" placeholder="Current password" required />
+              <input id="newPwInput" type="password" class="input" placeholder="New password (min 6 chars)" required />
+              <button type="submit" class="btn btn-secondary">Save Password</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="logs-split">
+          <div class="card glass log-box"><h3>Executor Console</h3><pre id="consoleLogBox" class="log-pre"></pre></div>
+          <div class="card glass log-box"><h3>Watchdog &amp; Events</h3><pre id="watchdogLogBox" class="log-pre"></pre></div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="mobile-nav glass">
+      <button class="mnav-btn active" data-tab="accounts">Accounts</button>
+      <button class="mnav-btn" data-tab="remote">Remote</button>
+      <button class="mnav-btn" data-tab="scripts">Scripts</button>
+      <button class="mnav-btn" data-tab="games">Games</button>
+      <button class="mnav-btn" data-tab="logs">Logs</button>
+    </nav>
+  </div>
+
+  <div id="toastStack" class="toast-stack"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

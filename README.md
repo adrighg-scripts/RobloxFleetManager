@@ -59,7 +59,8 @@ Whether you are running AFK farm accounts in ultra-lightweight offscreen contain
 - **WEAO Live Tracker & RDD Downloader** — Tracks Windows `current` / `past` Roblox hashes alongside your active executor's WEAO status, downloads and extracts any version hash directly from Roblox CDNs (`rdd.weao.gg` package layout), and supports global default or per-account pinned versions.
 - **Theming Engine** — Includes **20 built-in themes** plus hot-reloaded custom `.json` themes from `%LOCALAPPDATA%\RobloxFleetManager\Themes`.
 
-### 7. Built-in REST API & Antigravity MCP Server
+### 7. Built-in REST API, Self-Hosted Remote Portal & Antigravity MCP Server
+- **Self-Hosted Web & Mobile Remote Control ([`RemotePortal/`](RemotePortal/README.md))** — Run `RemotePortal\Start-RemotePortal.bat` (requires Node.js LTS) to host your own password-protected web dashboard & installable PWA on LAN, your own reverse proxy/domain, or a free Cloudflare Quick Tunnel (`trycloudflare.com`). Supports launching/stopping accounts, executing Luau scripts, live HD viewport streaming, touch joystick/tap-to-click, and background input without moving your desktop cursor.
 - **Local HTTP API** (`http://127.0.0.1:48910/`):
   - `GET /api/status`, `GET /api/instances`, `GET /api/weao`, `GET /api/logs`, `GET /api/themes`
   - `POST /api/launch`, `POST /api/stop`, `POST /api/restart`, `POST /api/focus`, `POST /api/normal`, `POST /api/execute`, `POST /api/weao/download`, `POST /api/themes`
