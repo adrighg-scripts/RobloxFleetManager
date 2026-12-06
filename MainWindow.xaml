@@ -366,7 +366,30 @@
             </Border>
 
             <!-- CONTENT PAGES -->
-            <Grid Grid.Column="1" Background="{DynamicResource BgWindow}" Margin="16">
+            <DockPanel Grid.Column="1" Background="{DynamicResource BgWindow}" Margin="16">
+                <Border x:Name="ExpiredAlertBanner" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="#3D161A" BorderBrush="#8A2B33" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button x:Name="ExpiredBannerReloginBtn" Content="Re-Login Now" Style="{StaticResource PrimaryBtn}" Padding="10,4" Margin="0,0,6,0" Click="ExpiredBannerRelogin_Click"/>
+                            <Button Content="✕" Style="{StaticResource SmallActionBtn}" Padding="7,4" Click="DismissExpiredBanner_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ExpiredAlertLbl" Text="⚠ Account token expired — Re-Login required." FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource StatusDanger}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="ExecutorAlertBanner" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="#382B10" BorderBrush="#735518" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button Content="Open Executor Window" Style="{StaticResource SecondaryBtn}" Padding="10,4" Margin="0,0,6,0" Click="OpenExecutorFromBanner_Click"/>
+                            <Button Content="✕" Style="{StaticResource SmallActionBtn}" Padding="7,4" Click="DismissExecutorBanner_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ExecutorAlertLbl" Text="⚠ Executor waiting to connect (Waiting Bridge) — open executor window to check login / update / attach." FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource StatusWarning}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    </DockPanel>
+                </Border>
+                <Grid>
 
                 <!-- PAGE 1: CLEAN RAM-STYLE DASHBOARD & JOIN CONTROL -->
                 <Grid x:Name="PageFleet" Visibility="Visible">
@@ -913,6 +936,15 @@
                                     <CheckBox x:Name="StrictCleanGuardChk" Content="Strict Clean Guard: Close Executor before launching CLEAN accounts" Margin="0,0,0,8"
                                               ToolTip="Closes the active executor before starting any CLEAN / NO EXEC account so AutoAttach cannot touch excluded accounts"
                                               Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                                    <CheckBox x:Name="AutoReLoginChk" Content="Auto Re-Login: Save passwords (DPAPI) &amp; open pre-filled login on expired token" Margin="0,0,0,8"
+                                              ToolTip="Stores login passwords locally encrypted (DPAPI) and automatically opens the visible Roblox login window pre-filled when a token expires (solve any CAPTCHA/2FA in the window)"
+                                              Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                                    <CheckBox x:Name="AdoptExistingChk" Content="Adopt open Roblox windows on startup (register already running accounts)" Margin="0,0,0,8"
+                                              ToolTip="Detects already open Roblox windows on startup and registers them under their matching accounts"
+                                              Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
+                                    <CheckBox x:Name="SkipAutoStartValidChk" Content="Skip Auto-Start when adopted window is already in the right game" Margin="0,0,0,8"
+                                              ToolTip="Does not re-launch Auto-Start accounts if an adopted window is already healthy in the target game; restarts it if stuck or in wrong game"
+                                              Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
                                     <CheckBox x:Name="EcoQosChk" Content="Windows Efficiency Mode (EcoQoS) for Background" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
                                     <CheckBox x:Name="LowPrioChk" Content="Below-Normal CPU Priority for Background" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
                                     <CheckBox x:Name="TrimMemChk" Content="Periodic Memory / Working-Set Trimming" Margin="0,0,0,8" Checked="PerfSetting_Changed" Unchecked="PerfSetting_Changed"/>
@@ -955,7 +987,8 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Grid>
+                </Grid>
+            </DockPanel>
         </Grid>
 
         <!-- BOTTOM STATUSBAR -->

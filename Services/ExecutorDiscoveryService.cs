@@ -18,6 +18,9 @@ public static class ExecutorDiscoveryService
     private static readonly string LocalApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     private static readonly string RoamingApp = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static readonly string DocsDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    private static readonly string DesktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    private static readonly string DownloadsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+    private static readonly string ProgramsDir = Path.Combine(LocalApp, "Programs");
     private static readonly string ProgramDataDir = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
     private static readonly KnownExecutorSpec[] KnownSpecs =
@@ -200,10 +203,17 @@ public static class ExecutorDiscoveryService
             }
             catch { }
 
-            // 2. Check LocalAppData\<Name> and extra directories
+            // 2. Check LocalAppData\<Name>, Programs, Desktop, Downloads and extra directories
             var candidateRoots = new List<string>();
             foreach (string fn in spec.LocalFolderNames)
+            {
                 candidateRoots.Add(Path.Combine(LocalApp, fn));
+                candidateRoots.Add(Path.Combine(DesktopDir, fn));
+                candidateRoots.Add(Path.Combine(DownloadsDir, fn));
+            }
+            candidateRoots.Add(Path.Combine(ProgramsDir, spec.Name));
+            candidateRoots.Add(Path.Combine(DesktopDir, spec.Name));
+            candidateRoots.Add(Path.Combine(DownloadsDir, spec.Name));
             candidateRoots.AddRange(spec.ExtraDirs);
 
             foreach (string root in candidateRoots.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -282,8 +292,8 @@ public static class ExecutorDiscoveryService
             }
         }
 
-        // Fallback generic scan: look in Documents\Executors\<Folder> and LocalAppData\<Folder> for unknown executors with autoexec\ + .exe
-        var scanRoots = new[] { Path.Combine(DocsDir, "Executors"), LocalApp };
+        // Fallback generic scan: look in Documents\Executors\<Folder>, LocalAppData, Programs, Desktop and Downloads for unknown executors with autoexec\ + .exe
+        var scanRoots = new[] { Path.Combine(DocsDir, "Executors"), LocalApp, ProgramsDir, DesktopDir, DownloadsDir };
         foreach (string scanRoot in scanRoots)
         {
             if (!Directory.Exists(scanRoot)) continue;

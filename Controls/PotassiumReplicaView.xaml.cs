@@ -128,14 +128,17 @@ public partial class PotassiumReplicaView : UserControl
 
         _isLoadingUi = false;
 
-        // Only auto-start the executor on startup if an Executor-Allowed account is set to auto-start
-        // (prevents idle executor AutoAttach from injecting into CLEAN / NO EXEC accounts)
+        // Auto-deploy bridge script and auto-start executor when any Executor-Allowed account is running or set to auto-start
         var cfg = _app.ConfigStore.Config;
-        bool willAutoStartAllowed = cfg.Accounts.Any(a => a.Enabled && !a.IsCleanIsolated &&
-            (a.AutoStartOnLaunch || cfg.AutoLaunchGroups.Contains(a.GroupName ?? "Default", StringComparer.OrdinalIgnoreCase)));
-        if (ActiveProfile != null && cfg.AutoStartPotassiumHidden && IsRunningElevated() && willAutoStartAllowed)
+        if (ActiveProfile != null && cfg.AutoDeployPotassiumBridge)
         {
             try { PotassiumBridgeDeployer.DeployBridgeScript(cfg); } catch { }
+        }
+        bool willAutoStartAllowed = cfg.Accounts.Any(a => a.Enabled && !a.IsCleanIsolated &&
+            (a.AutoStartOnLaunch || cfg.AutoLaunchGroups.Contains(a.GroupName ?? "Default", StringComparer.OrdinalIgnoreCase)));
+        bool anyRunningAllowed = _app.InstanceManager.Instances.Any(i => i.Pid > 0 && !i.IsCleanIsolated);
+        if (ActiveProfile != null && cfg.AutoStartPotassiumHidden && IsRunningElevated() && (willAutoStartAllowed || anyRunningAllowed))
+        {
             _ = EnsurePotassiumRunningAsync(hideWindow: cfg.HidePotassiumWindow);
         }
     }
@@ -626,6 +629,24 @@ public partial class PotassiumReplicaView : UserControl
         }
     }
 
+    public async Task OpenExecutorWindowVisibleAsync()
+    {
+        if (_app == null || ActiveProfile == null) return;
+        string procName = GetActiveProcessName();
+        bool execRunning = !string.IsNullOrWhiteSpace(procName) && Process.GetProcessesByName(procName).Length > 0;
+
+        _app.ConfigStore.Config.HidePotassiumWindow = false;
+        HidePotWindowChk.IsChecked = false;
+        _app.ConfigStore.Save();
+
+        if (execRunning)
+            ShowExecutorWindows(procName);
+        else
+            await EnsurePotassiumRunningAsync(hideWindow: false, allowPromptElevation: false);
+
+        RefreshStatusAndTargets();
+    }
+
     private async void OpenPotassium_Click(object sender, RoutedEventArgs e)
     {
         if (_app == null) return;
@@ -742,11 +763,13 @@ public partial class PotassiumReplicaView : UserControl
 
             if (proc != null && hideWindow && !string.IsNullOrWhiteSpace(procName))
             {
-                for (int i = 0; i < 200 && !proc.HasExited; i++)
+                // Allow executor UI/WebView2 & AutoAttach loop to initialize cleanly before parking offscreen
+                await Task.Delay(2600);
+                for (int i = 0; i < 120 && !proc.HasExited; i++)
                 {
                     foreach (var kp in Process.GetProcessesByName(procName))
                         HideProcessWindowsFromTaskbarAndScreen(kp.Id, moveOffscreen: true);
-                    await Task.Delay(25);
+                    await Task.Delay(50);
                 }
             }
         }

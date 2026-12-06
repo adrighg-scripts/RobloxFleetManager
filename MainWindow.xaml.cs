@@ -20,6 +20,9 @@ public partial class MainWindow : Window
     private bool _isSyncingRightPanel;
     private bool _rightPanelEditedByUser;
     private bool _isClosingPromptOpen;
+    private readonly HashSet<string> _activeReLoginPrompts = new();
+    private string? _expiredBannerAccountId;
+    private bool _executorBannerDismissed;
     private nint _lastFocusedHwnd;
     private double _lastMiniViewportWidth;
     private Point _dragSelectStart;
@@ -61,6 +64,7 @@ public partial class MainWindow : Window
         _app.InstanceManager.TelemetryUpdated += () => Dispatcher.BeginInvoke(RefreshTelemetryUi);
         _app.InstanceManager.ExecutorAttachNeeded += () => Dispatcher.BeginInvoke(() =>
             _ = PotassiumView.EnsurePotassiumRunningAsync(_app.ConfigStore.Config.HidePotassiumWindow));
+        _app.InstanceManager.AccountReLoginRequired += (inst, reason) => Dispatcher.BeginInvoke(() => HandleAccountReLoginRequired(inst, reason));
         _app.ThemeManager.ThemeChanged += t => Dispatcher.BeginInvoke(() => OnThemeChanged(t));
 
         Loaded += (_, _) =>
@@ -133,6 +137,10 @@ public partial class MainWindow : Window
                         }
                     }
                 }
+                else
+                {
+                    _app.InstanceManager.KeepInstancesOpenOnExit();
+                }
             }
             finally
             {
@@ -164,6 +172,29 @@ public partial class MainWindow : Window
             .OrderBy(a => a.IsCleanIsolated)
             .ToList())
         {
+            var inst = _app.InstanceManager.FindByAccountId(acc.Id);
+            if (inst != null && inst.Pid > 0)
+            {
+                long expectedPlace = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : cfg.DefaultPlaceId;
+                bool asExpected = inst.IsInGameReported &&
+                                  string.IsNullOrEmpty(inst.LastErrorCode) &&
+                                  (expectedPlace <= 0 || inst.PlaceId == expectedPlace);
+
+                if (cfg.SkipAutoStartIfAlreadyValid && asExpected)
+                {
+                    _app.InstanceManager.AddWatchdogLog(
+                        $"Skipped Auto-Start for {inst.VisibleAccountName}: already running on Place {inst.PlaceId} (PID {inst.Pid}).",
+                        inst.AccountId);
+                    continue;
+                }
+
+                if (!asExpected)
+                {
+                    await _app.InstanceManager.RestartInstanceAsync(acc.Id, "Adopted window not in expected place/state");
+                    continue;
+                }
+            }
+
             await _app.InstanceManager.LaunchAccountAsync(acc.Id);
         }
     }
@@ -177,6 +208,9 @@ public partial class MainWindow : Window
         HideUsernamesChk.IsChecked = cfg.HideUsernames;
         HideUsernamesSettingsChk.IsChecked = cfg.HideUsernames;
         StrictCleanGuardChk.IsChecked = cfg.StrictCleanBlockExecutorLaunch;
+        AutoReLoginChk.IsChecked = cfg.AutoReLoginExpiredAccounts;
+        AdoptExistingChk.IsChecked = cfg.AdoptExistingRobloxOnStartup;
+        SkipAutoStartValidChk.IsChecked = cfg.SkipAutoStartIfAlreadyValid;
         RefreshSavedPlacePresets();
         _ = UpdatePlaceTitleAsync(cfg.DefaultPlaceId);
         WatchdogEnabledChk.IsChecked = cfg.WatchdogEnabled;
@@ -405,6 +439,46 @@ public partial class MainWindow : Window
                     : Visibility.Collapsed;
         }
         UpdateFocusBannerText();
+        UpdateExecutorWaitingBanner();
+    }
+
+    private void UpdateExecutorWaitingBanner()
+    {
+        var activeExec = ExecutorDiscoveryService.GetActiveProfile(_app.ConfigStore.Config);
+        if (activeExec == null)
+        {
+            ExecutorAlertBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        DateTime now = DateTime.UtcNow;
+        int waitingCount = _app.InstanceManager.Instances.Count(i =>
+            i.Pid > 0 && !i.IsCleanIsolated && !i.ExecutorConnected &&
+            i.IsInGameReported && i.StartedAtUtc.HasValue && (now - i.StartedAtUtc.Value).TotalSeconds >= 25);
+
+        if (waitingCount == 0)
+        {
+            _executorBannerDismissed = false;
+            ExecutorAlertBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (!_executorBannerDismissed)
+        {
+            ExecutorAlertLbl.Text = $"⚠ {activeExec.Name} is not connected to {waitingCount} running game(s) ('Waiting Bridge') — check executor window (login / update / attach).";
+            ExecutorAlertBanner.Visibility = Visibility.Visible;
+        }
+    }
+
+    private async void OpenExecutorFromBanner_Click(object s, RoutedEventArgs e)
+    {
+        await PotassiumView.OpenExecutorWindowVisibleAsync();
+    }
+
+    private void DismissExecutorBanner_Click(object s, RoutedEventArgs e)
+    {
+        _executorBannerDismissed = true;
+        ExecutorAlertBanner.Visibility = Visibility.Collapsed;
     }
 
     private void RefreshExecTargetChoices() => PotassiumView.RefreshStatusAndTargets();
@@ -1743,7 +1817,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private void SaveCapturedCookieAccount(string rawCookie, RobloxCookieInfo? info)
+    private void SaveCapturedCookieAccount(string rawCookie, RobloxCookieInfo? info, string? plainPassword = null)
     {
         if (string.IsNullOrWhiteSpace(rawCookie)) return;
 
@@ -1755,6 +1829,8 @@ public partial class MainWindow : Window
         if (existing != null)
         {
             existing.EncryptedCookie = encrypted;
+            if (!string.IsNullOrEmpty(plainPassword))
+                existing.EncryptedPassword = Native.DpapiHelper.ProtectString(plainPassword);
             if (info != null)
             {
                 existing.Username = info.Username;
@@ -1770,6 +1846,7 @@ public partial class MainWindow : Window
                 DisplayName = info?.DisplayName ?? "",
                 UserId = info?.UserId ?? 0,
                 EncryptedCookie = encrypted,
+                EncryptedPassword = string.IsNullOrEmpty(plainPassword) ? string.Empty : Native.DpapiHelper.ProtectString(plainPassword),
                 TargetPlaceId = _app.ConfigStore.Config.DefaultPlaceId
             };
             _app.ConfigStore.Config.Accounts.Add(acc);
@@ -1790,9 +1867,10 @@ public partial class MainWindow : Window
 
         if (bulkDlg.OpenManualBlank)
         {
-            var bw = new BrowserLoginWindow(_app.AuthService, captureLoginMode: true, accountKey: "new_login") { Owner = this };
+            bool savePwd = _app.ConfigStore.Config.AutoReLoginExpiredAccounts;
+            var bw = new BrowserLoginWindow(_app.AuthService, captureLoginMode: true, accountKey: "new_login", rememberPassword: savePwd) { Owner = this };
             if (bw.ShowDialog() == true && !string.IsNullOrEmpty(bw.CapturedCookie))
-                SaveCapturedCookieAccount(bw.CapturedCookie, bw.CapturedInfo);
+                SaveCapturedCookieAccount(bw.CapturedCookie, bw.CapturedInfo, savePwd ? bw.CapturedPassword : null);
             return;
         }
 
@@ -1834,7 +1912,8 @@ public partial class MainWindow : Window
                 bw.Height = winH;
             }
 
-            bw.AccountCaptured += (cookie, info) => Dispatcher.BeginInvoke(() => SaveCapturedCookieAccount(cookie, info));
+            bw.AccountCaptured += (cookie, info) => Dispatcher.BeginInvoke(() =>
+                SaveCapturedCookieAccount(cookie, info, _app.ConfigStore.Config.AutoReLoginExpiredAccounts ? cred.Password : null));
             bw.Show();
 
             if (i < creds.Count - 1)
@@ -2169,8 +2248,102 @@ public partial class MainWindow : Window
         cfg.Disable3dRenderingInBackground = Disable3dChk.IsChecked == true;
         cfg.MuteBackgroundAudio = MuteAudioChk.IsChecked == true;
         cfg.StrictCleanBlockExecutorLaunch = StrictCleanGuardChk.IsChecked == true;
+        cfg.AutoReLoginExpiredAccounts = AutoReLoginChk.IsChecked == true;
+        cfg.AdoptExistingRobloxOnStartup = AdoptExistingChk.IsChecked == true;
+        cfg.SkipAutoStartIfAlreadyValid = SkipAutoStartValidChk.IsChecked == true;
         _app.ConfigStore.Save();
         _app.InstanceManager.SyncAllProcessAudio();
+    }
+
+    private void HandleAccountReLoginRequired(InstanceState inst, string reason)
+    {
+        string shown = _app.InstanceManager.GetDisplayAccountName(inst.AccountId);
+        _expiredBannerAccountId = inst.AccountId;
+        ExpiredAlertLbl.Text = $"⚠ {shown}: Token/Cookie expired — Account needs Re-Login.";
+        ExpiredAlertBanner.Visibility = Visibility.Visible;
+        FooterStatusLbl.Text = $"Re-Login required for {shown} ({reason})";
+
+        if (!_activeReLoginPrompts.Add(inst.AccountId))
+            return;
+
+        var acc = _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == inst.AccountId);
+        if (acc != null && _app.ConfigStore.Config.AutoReLoginExpiredAccounts && !string.IsNullOrEmpty(acc.EncryptedPassword))
+        {
+            OpenInteractiveReLoginWindow(acc, autoSubmitWithSavedPassword: true, relaunchAfter: true);
+            return;
+        }
+
+        try
+        {
+            var ask = MessageBox.Show(
+                this,
+                $"Token/Cookie expired for '{shown}'.\nThis account must be logged in again.\n\nOpen the Roblox login window now?",
+                "Re-Login Required",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (ask == MessageBoxResult.Yes && acc != null)
+            {
+                OpenInteractiveReLoginWindow(acc, autoSubmitWithSavedPassword: !string.IsNullOrEmpty(acc.EncryptedPassword), relaunchAfter: true);
+            }
+            else
+            {
+                _activeReLoginPrompts.Remove(inst.AccountId);
+            }
+        }
+        catch
+        {
+            _activeReLoginPrompts.Remove(inst.AccountId);
+        }
+    }
+
+    private void OpenInteractiveReLoginWindow(AccountConfig acc, bool autoSubmitWithSavedPassword, bool relaunchAfter)
+    {
+        string savedPass = autoSubmitWithSavedPassword && !string.IsNullOrEmpty(acc.EncryptedPassword)
+            ? Native.DpapiHelper.UnprotectString(acc.EncryptedPassword)
+            : string.Empty;
+
+        bool savePwd = _app.ConfigStore.Config.AutoReLoginExpiredAccounts;
+        var bw = new BrowserLoginWindow(
+            _app.AuthService,
+            captureLoginMode: true,
+            accountKey: string.IsNullOrWhiteSpace(acc.Username) ? acc.Id : acc.Username,
+            autoUsername: acc.Username,
+            autoPassword: string.IsNullOrEmpty(savedPass) ? null : savedPass,
+            autoSubmitLogin: !string.IsNullOrEmpty(savedPass),
+            rememberPassword: savePwd)
+        {
+            Owner = this
+        };
+
+        bw.Closed += (_, _) =>
+        {
+            _activeReLoginPrompts.Remove(acc.Id);
+            if (!string.IsNullOrEmpty(bw.CapturedCookie))
+            {
+                SaveCapturedCookieAccount(bw.CapturedCookie, bw.CapturedInfo, savePwd ? bw.CapturedPassword : null);
+                if (_expiredBannerAccountId == acc.Id)
+                    ExpiredAlertBanner.Visibility = Visibility.Collapsed;
+                if (relaunchAfter)
+                    _ = _app.InstanceManager.LaunchAccountAsync(acc.Id, markDesired: true);
+            }
+        };
+        bw.Show();
+    }
+
+    private void ExpiredBannerRelogin_Click(object s, RoutedEventArgs e)
+    {
+        var id = _expiredBannerAccountId;
+        var acc = !string.IsNullOrWhiteSpace(id)
+            ? _app.ConfigStore.Config.Accounts.FirstOrDefault(a => a.Id == id)
+            : null;
+        if (acc == null) return;
+        OpenInteractiveReLoginWindow(acc, autoSubmitWithSavedPassword: !string.IsNullOrEmpty(acc.EncryptedPassword), relaunchAfter: true);
+    }
+
+    private void DismissExpiredBanner_Click(object s, RoutedEventArgs e)
+    {
+        ExpiredAlertBanner.Visibility = Visibility.Collapsed;
     }
 
     private void PerfText_LostFocus(object s, RoutedEventArgs e)

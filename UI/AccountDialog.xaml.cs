@@ -28,6 +28,7 @@ public partial class AccountDialog : Window
                 Description = existing.Description,
                 UserId = existing.UserId,
                 EncryptedCookie = existing.EncryptedCookie,
+                EncryptedPassword = existing.EncryptedPassword,
                 TargetPlaceId = existing.TargetPlaceId,
                 PrivateServerUrl = existing.PrivateServerUrl,
                 TargetJobId = existing.TargetJobId,
@@ -50,6 +51,8 @@ public partial class AccountDialog : Window
         PlaceIdBox.Text = Result.TargetPlaceId > 0 ? Result.TargetPlaceId.ToString() : "0";
         GroupBox.Text = Result.GroupName;
         PrivateServerBox.Text = Result.PrivateServerUrl;
+        if (!string.IsNullOrEmpty(Result.EncryptedPassword))
+            SavedPasswordBox.Password = DpapiHelper.UnprotectString(Result.EncryptedPassword);
         AutoStartCheck.IsChecked = Result.AutoStartOnLaunch;
         AlwaysNormalCheck.IsChecked = Result.AlwaysNormalMode;
         AutoRestartCheck.IsChecked = Result.AutoRestart;
@@ -92,10 +95,12 @@ public partial class AccountDialog : Window
 
     private void OpenBrowserLogin_Click(object sender, RoutedEventArgs e)
     {
-        var bw = new BrowserLoginWindow(_auth, captureLoginMode: true, accountKey: Result.Id) { Owner = this };
+        var bw = new BrowserLoginWindow(_auth, captureLoginMode: true, accountKey: Result.Id, rememberPassword: true) { Owner = this };
         if (bw.ShowDialog() == true && !string.IsNullOrEmpty(bw.CapturedCookie))
         {
             CookieBox.Text = bw.CapturedCookie;
+            if (!string.IsNullOrEmpty(bw.CapturedPassword))
+                SavedPasswordBox.Password = bw.CapturedPassword;
             if (bw.CapturedInfo != null && bw.CapturedInfo.Valid)
             {
                 UsernameBox.Text = bw.CapturedInfo.Username;
@@ -112,6 +117,9 @@ public partial class AccountDialog : Window
         string cleanCookie = RobloxAuthService.CleanCookie(CookieBox.Text);
         if (!string.IsNullOrEmpty(cleanCookie))
             Result.EncryptedCookie = DpapiHelper.ProtectString(cleanCookie);
+
+        string rawPass = SavedPasswordBox.Password;
+        Result.EncryptedPassword = string.IsNullOrEmpty(rawPass) ? string.Empty : DpapiHelper.ProtectString(rawPass);
 
         Result.Username = UsernameBox.Text.Trim();
         Result.Alias = AliasBox.Text.Trim();

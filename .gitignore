@@ -2,6 +2,9 @@
 bin/
 obj/
 out/
+publish/
+build-*/
+*.zip
 
 # Visual Studio / Rider / IDE
 .vs/

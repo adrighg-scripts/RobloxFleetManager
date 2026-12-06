@@ -9,11 +9,27 @@ public sealed class PotassiumBridgeDeployer
 
     public static string DeployBridgeScript(AppConfig config)
     {
-        if (string.IsNullOrWhiteSpace(config.PotassiumAutoexecPath))
+        var targetDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var activeAe = ExecutorDiscoveryService.GetActiveProfile(config)?.AutoexecPath;
+        if (!string.IsNullOrWhiteSpace(activeAe))
+            targetDirs.Add(activeAe.Trim());
+        if (!string.IsNullOrWhiteSpace(config.PotassiumAutoexecPath))
+            targetDirs.Add(config.PotassiumAutoexecPath.Trim());
+        if (config.ExecutorProfiles != null)
+        {
+            foreach (var profile in config.ExecutorProfiles)
+            {
+                if (!string.IsNullOrWhiteSpace(profile.AutoexecPath))
+                    targetDirs.Add(profile.AutoexecPath.Trim());
+            }
+        }
+
+        if (targetDirs.Count == 0)
             throw new InvalidOperationException("Active executor autoexec folder path is empty.");
 
-        Directory.CreateDirectory(config.PotassiumAutoexecPath);
-        string destPath = Path.Combine(config.PotassiumAutoexecPath, BridgeFileName);
+        string primaryDir = targetDirs.First();
+        Directory.CreateDirectory(primaryDir);
+        string destPath = Path.Combine(primaryDir, BridgeFileName);
 
         string lua = $$"""
 -- Roblox Fleet & Instance Studio Bridge (Clean-Account Isolation Enforced)
@@ -55,12 +71,17 @@ local function postJson(path, payload)
     return nil
 end
 
--- Strict isolation gate: if manager marks this account Clean/Never Touch, exit immediately without touching anything
-local gate = postJson("/bridge/check", {
-    userId = lp.UserId,
-    username = lp.Name
-})
-if not gate or gate.isolated == true or gate.allowed == false then
+-- Strict isolation gate: retry while Fleet manager isn't running yet, exit only if CLEAN/Never Touch
+local gate = nil
+while true do
+    gate = postJson("/bridge/check", {
+        userId = lp.UserId,
+        username = lp.Name
+    })
+    if gate then break end
+    task.wait(3)
+end
+if gate.isolated == true or gate.allowed == false then
     if getgenv then getgenv().__RFM_BRIDGE_RUNNING = false end
     return
 end
@@ -201,7 +222,11 @@ task.spawn(function()
 end)
 """;
 
-        File.WriteAllText(destPath, lua);
+        foreach (string dir in targetDirs)
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, BridgeFileName), lua);
+        }
         return destPath;
     }
 }

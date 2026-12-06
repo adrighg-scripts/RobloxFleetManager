@@ -105,24 +105,31 @@ RobloxFleetManager/
 
 ---
 
-## Requirements & Build from Source
+## Requirements & Quick Start
 
-### Prerequisites
+### Option 1: Download Prebuilt Release (Recommended)
+1. Download the latest ZIP from **[GitHub Releases](https://github.com/adrighg-scripts/RobloxFleetManager/releases)** and extract it.
+2. Run **`RobloxFleetManager.exe`**.
+3. **Zero manual setup required:**
+   - Fleet Studio automatically scans your PC (including `%LOCALAPPDATA%`, `AppData\Roaming`, `Documents\Executors`, `Desktop`, and `Downloads`) for installed or running executors (`Potassium`, `Wave`, `Seliware`, `Solara`, `Xeno`, etc.).
+   - `RobloxFleetBridge_Auto.lua` is automatically deployed into every detected executor `autoexec` folder on startup and before launching accounts (also included as a standalone fallback in [`AutoExec/RobloxFleetBridge_Auto.lua`](AutoExec/RobloxFleetBridge_Auto.lua)).
+   - Out-of-the-box defaults include staggered launches (`15s`), background audio muting, background 3D rendering reduction, automatic session re-login prompt memory, and startup adoption of already-running Roblox windows.
+
+### Option 2: Build from Source
 - **Windows 10 / 11** (x64)
 - **[.NET 10 SDK](https://dotnet.microsoft.com/download)** (`net10.0-windows`)
 - **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 10/11)
-
-### Build Commands
 
 ```powershell
 # Clone repository
 git clone https://github.com/adrighg-scripts/RobloxFleetManager.git
 cd RobloxFleetManager
 
-# Build Release executable
-dotnet build RobloxFleetManager.csproj -c Release
+# One-click build & run:
+.\Start-Fleet.bat
 
-# Run
+# Or manually via dotnet CLI:
+dotnet build RobloxFleetManager.csproj -c Release
 .\bin\Release\net10.0-windows\RobloxFleetManager.exe
 ```
 

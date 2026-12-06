@@ -5,6 +5,11 @@ using System.Text.Json;
 
 namespace RobloxFleetManager.Services;
 
+public sealed class RobloxTokenExpiredException : InvalidOperationException
+{
+    public RobloxTokenExpiredException(string message) : base(message) { }
+}
+
 public sealed record RobloxCookieInfo(bool Valid, long UserId, string Username, string DisplayName, string Error);
 
 public sealed record FollowTargetResult(
@@ -167,6 +172,9 @@ public sealed class RobloxAuthService
                 continue;
             }
 
+            if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                throw new RobloxTokenExpiredException($"Cookie/Token expired or invalid (HTTP {(int)res.StatusCode})");
+
             if (!res.IsSuccessStatusCode)
                 throw new InvalidOperationException($"Auth ticket request failed: HTTP {(int)res.StatusCode}");
 
@@ -175,17 +183,47 @@ public sealed class RobloxAuthService
                 string? ticket = ticketVals.FirstOrDefault();
                 if (!string.IsNullOrWhiteSpace(ticket)) return ticket;
             }
-            throw new InvalidOperationException("Missing rbx-authentication-ticket header.");
+            throw new RobloxTokenExpiredException("Missing rbx-authentication-ticket header (cookie/token expired).");
         }
 
-        throw new InvalidOperationException("Failed to retrieve Roblox authentication ticket after CSRF retry.");
+        throw new RobloxTokenExpiredException("Failed to retrieve Roblox authentication ticket after CSRF retry.");
     }
 
-    public static string BuildPlaceLauncherUrl(long placeId, string? privateServerUrl = null, string? jobId = null, long followUserId = 0)
+    public static bool IsExpiredTokenMessage(string? msg)
     {
+        if (string.IsNullOrWhiteSpace(msg)) return false;
+        return msg.Contains("expired token", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("token expired", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("token has expired", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("security token", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("authentication token", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("authentication failed", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("invalid token", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("cookie/token expired", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("missing rbx-authentication-ticket", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("reauthenticate", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("invalid cookie", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("http 401", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("http 403", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("error code: 291", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("error code: 292", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("error code: 403", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string BuildPlaceLauncherUrl(
+        long placeId,
+        string? privateServerUrl = null,
+        string? jobId = null,
+        long followUserId = 0,
+        long browserTrackerId = 0)
+    {
+        long trackerId = browserTrackerId > 0
+            ? browserTrackerId
+            : Random.Shared.NextInt64(10_000_000_000L, 99_999_999_999L);
+
         if (followUserId > 0 && placeId <= 0 && string.IsNullOrWhiteSpace(jobId))
         {
-            return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestFollowUser&browserTrackerId=0&userId={followUserId}";
+            return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestFollowUser&browserTrackerId={trackerId}&userId={followUserId}";
         }
 
         if (!string.IsNullOrWhiteSpace(privateServerUrl))
@@ -195,7 +233,7 @@ public sealed class RobloxAuthService
             if (idx >= 0)
             {
                 string code = trimmed[(idx + "privateServerLinkCode=".Length)..].Split('&')[0];
-                return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestPrivateGame&placeId={placeId}&linkCode={Uri.EscapeDataString(code)}";
+                return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestPrivateGame&placeId={placeId}&linkCode={Uri.EscapeDataString(code)}&browserTrackerId={trackerId}";
             }
             if (trimmed.StartsWith("https://assetgame.roblox.com/", StringComparison.OrdinalIgnoreCase))
                 return trimmed;
@@ -203,10 +241,10 @@ public sealed class RobloxAuthService
 
         if (!string.IsNullOrWhiteSpace(jobId))
         {
-            return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGameJob&browserTrackerId=0&placeId={placeId}&gameId={Uri.EscapeDataString(jobId.Trim())}&isPlayTogetherGame=false";
+            return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGameJob&browserTrackerId={trackerId}&placeId={placeId}&gameId={Uri.EscapeDataString(jobId.Trim())}&isPlayTogetherGame=false";
         }
 
-        return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGame&browserTrackerId=0&placeId={placeId}&isPlayTogetherGame=false";
+        return $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGame&browserTrackerId={trackerId}&placeId={placeId}&isPlayTogetherGame=false";
     }
 
     public static string CleanCookie(string raw)

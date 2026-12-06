@@ -174,13 +174,18 @@ public static class Win32Interop
     private static readonly object _taskbarLock = new();
     private static ITaskbarList? _taskbarList;
 
-    public static void ApplyToolWindowStyles(nint hwnd, bool noActivate)
+    public static void ApplyToolWindowStyles(nint hwnd, bool noActivate, bool setToolWindow = true)
     {
         if (hwnd == 0 || !IsWindow(hwnd)) return;
         try
         {
             nint ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-            long desiredLong = ((long)ex | WS_EX_TOOLWINDOW) & ~(long)WS_EX_APPWINDOW;
+            long desiredLong = (long)ex;
+            if (setToolWindow)
+                desiredLong = (desiredLong | WS_EX_TOOLWINDOW) & ~(long)WS_EX_APPWINDOW;
+            else
+                desiredLong &= ~(long)WS_EX_TOOLWINDOW;
+
             if (noActivate) desiredLong |= WS_EX_NOACTIVATE;
             else desiredLong &= ~(long)WS_EX_NOACTIVATE;
 
@@ -195,20 +200,20 @@ public static class Win32Interop
         catch { }
     }
 
-    public static void SnapOffscreenImmediate(nint hwnd, int width, int height)
+    public static void SnapOffscreenImmediate(nint hwnd, int width, int height, bool setToolWindow = true)
     {
         if (hwnd == 0 || !IsWindow(hwnd)) return;
-        ApplyToolWindowStyles(hwnd, noActivate: true);
+        ApplyToolWindowStyles(hwnd, noActivate: true, setToolWindow: setToolWindow);
         SetWindowPos(hwnd, HWND_BOTTOM, -16000, -16000, Math.Max(640, width), Math.Max(360, height),
             SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
-    public static void RemoveFromTaskbar(nint hwnd)
+    public static void RemoveFromTaskbar(nint hwnd, bool setToolWindow = true)
     {
         if (hwnd == 0 || !IsWindow(hwnd)) return;
         try
         {
-            ApplyToolWindowStyles(hwnd, noActivate: true);
+            ApplyToolWindowStyles(hwnd, noActivate: true, setToolWindow: setToolWindow);
 
             lock (_taskbarLock)
             {
@@ -303,7 +308,7 @@ public static class Win32Interop
     /// Parks a Roblox window cleanly completely off-screen (e.g. -16000,-16000) at full 16:9 size (960x540)
     /// with WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, never visible on any monitor or behind MainWindow.
     /// </summary>
-    public static void PositionAsBackgroundSource(nint robloxHwnd, int x, int y, int width, int height, bool hideTaskbar)
+    public static void PositionAsBackgroundSource(nint robloxHwnd, int x, int y, int width, int height, bool hideTaskbar, bool setToolWindow = true)
     {
         if (robloxHwnd == 0 || !IsWindow(robloxHwnd)) return;
         if (IsIconic(robloxHwnd) || IsZoomed(robloxHwnd)) ShowWindow(robloxHwnd, 9); // SW_RESTORE
@@ -318,14 +323,14 @@ public static class Win32Interop
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
 
-        ApplyToolWindowStyles(robloxHwnd, noActivate: true);
-        if (hideTaskbar) RemoveFromTaskbar(robloxHwnd);
+        ApplyToolWindowStyles(robloxHwnd, noActivate: true, setToolWindow: setToolWindow);
+        if (hideTaskbar) RemoveFromTaskbar(robloxHwnd, setToolWindow: setToolWindow);
 
         SetWindowPos(robloxHwnd, HWND_BOTTOM, x, y, Math.Max(640, width), Math.Max(360, height),
             SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
-    public static void ParkStrayWindowsForProcess(int pid, int x, int y, int width, int height, bool hideTaskbar)
+    public static void ParkStrayWindowsForProcess(int pid, int x, int y, int width, int height, bool hideTaskbar, bool setToolWindow = true)
     {
         if (pid <= 0) return;
         EnumWindows((hwnd, lParam) =>
@@ -337,7 +342,7 @@ public static class Win32Interop
             if (cls == "WINDOWSCLIENT")
             {
                 if (GetWindowRect(hwnd, out var r) && (r.Left > -4000 || r.Top > -4000 || IsZoomed(hwnd) || IsIconic(hwnd)))
-                    PositionAsBackgroundSource(hwnd, x, y, width, height, hideTaskbar);
+                    PositionAsBackgroundSource(hwnd, x, y, width, height, hideTaskbar, setToolWindow);
             }
             return true;
         }, 0);

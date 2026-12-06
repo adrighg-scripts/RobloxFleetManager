@@ -15,6 +15,7 @@ public partial class BrowserLoginWindow : Window
     private readonly string? _autoUsername;
     private readonly string? _autoPassword;
     private readonly bool _autoSubmitLogin;
+    private readonly bool _rememberPassword;
     private readonly string _profileFolder;
     private readonly DispatcherTimer _cookiePollTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private bool _checkingCookie;
@@ -24,6 +25,7 @@ public partial class BrowserLoginWindow : Window
     public event Action<string, RobloxCookieInfo>? AccountCaptured;
 
     public string CapturedCookie { get; private set; } = string.Empty;
+    public string CapturedPassword { get; private set; } = string.Empty;
     public RobloxCookieInfo? CapturedInfo { get; private set; }
 
     public BrowserLoginWindow(
@@ -34,7 +36,8 @@ public partial class BrowserLoginWindow : Window
         string? targetUrl = null,
         string? autoUsername = null,
         string? autoPassword = null,
-        bool autoSubmitLogin = true)
+        bool autoSubmitLogin = true,
+        bool rememberPassword = false)
     {
         InitializeComponent();
         _auth = auth;
@@ -43,6 +46,7 @@ public partial class BrowserLoginWindow : Window
         _autoUsername = autoUsername;
         _autoPassword = autoPassword;
         _autoSubmitLogin = autoSubmitLogin;
+        _rememberPassword = rememberPassword;
 
         string folderName = _captureLoginMode
             ? "Login_" + Guid.NewGuid().ToString("N")[..8]
@@ -101,14 +105,36 @@ public partial class BrowserLoginWindow : Window
 
             if (_captureLoginMode)
             {
-                if (!string.IsNullOrWhiteSpace(_autoUsername) && !string.IsNullOrEmpty(_autoPassword))
+                if (_rememberPassword)
                 {
-                    BrowserView.CoreWebView2.NavigationCompleted += async (_, args) =>
+                    BrowserView.CoreWebView2.WebMessageReceived += (_, msgArgs) =>
                     {
-                        if (args.IsSuccess && !_autoFillStarted)
-                            await TryAutoFillLoginAsync();
+                        try
+                        {
+                            string src = BrowserView.CoreWebView2?.Source ?? string.Empty;
+                            if (!src.Contains("roblox.com", StringComparison.OrdinalIgnoreCase)) return;
+                            using var doc = JsonDocument.Parse(msgArgs.WebMessageAsJson);
+                            if (doc.RootElement.TryGetProperty("kind", out var kEl) &&
+                                kEl.GetString() == "rfm_pass" &&
+                                doc.RootElement.TryGetProperty("password", out var pEl))
+                            {
+                                string p = pEl.GetString() ?? string.Empty;
+                                if (!string.IsNullOrEmpty(p))
+                                    CapturedPassword = p;
+                            }
+                        }
+                        catch { }
                     };
                 }
+
+                BrowserView.CoreWebView2.NavigationCompleted += async (_, args) =>
+                {
+                    if (!args.IsSuccess) return;
+                    if (_rememberPassword)
+                        await AttachPasswordCaptureListenerAsync();
+                    if (!string.IsNullOrWhiteSpace(_autoUsername) && !string.IsNullOrEmpty(_autoPassword) && !_autoFillStarted)
+                        await TryAutoFillLoginAsync();
+                };
 
                 _cookiePollTimer.Tick += async (_, _) => await CheckCapturedCookieAsync(autoClose: true);
                 _cookiePollTimer.Start();
@@ -118,6 +144,35 @@ public partial class BrowserLoginWindow : Window
         {
             StatusLbl.Text = "  · WebView2 Error: " + ex.Message;
         }
+    }
+
+    private async Task AttachPasswordCaptureListenerAsync()
+    {
+        if (BrowserView.CoreWebView2 == null) return;
+        string currentUrl = BrowserView.CoreWebView2.Source ?? string.Empty;
+        if (!currentUrl.Contains("/login", StringComparison.OrdinalIgnoreCase)) return;
+
+        const string hookScript = """
+            (function() {
+                if (window.__rfmPassHooked) return;
+                window.__rfmPassHooked = true;
+                function report() {
+                    const pEl = document.querySelector('#login-password, input[name="password"], input[type="password"]');
+                    if (pEl && pEl.value) {
+                        window.chrome?.webview?.postMessage({ kind: 'rfm_pass', password: pEl.value });
+                    }
+                }
+                document.addEventListener('input', report, true);
+                document.addEventListener('change', report, true);
+                document.addEventListener('submit', report, true);
+                document.addEventListener('click', function(ev) {
+                    if (ev.target && ev.target.closest && ev.target.closest('#login-button, button[type="submit"], button.login-button')) {
+                        report();
+                    }
+                }, true);
+            })();
+            """;
+        try { await BrowserView.CoreWebView2.ExecuteScriptAsync(hookScript); } catch { }
     }
 
     private async Task TryAutoFillLoginAsync()

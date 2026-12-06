@@ -193,6 +193,9 @@ public sealed class InstanceState : INotifyPropertyChanged
     public string LogFilePath { get; set; } = string.Empty;
     public long LogReadOffset { get; set; }
     public bool SoftReconnectAttempted { get; set; }
+    public int ConsecutiveLaunchFailures { get; set; }
+    public DateTime? RapidFailureWindowStartUtc { get; set; }
+    public int RapidFailureCount { get; set; }
 
     public bool IsCleanIsolated => ExecutorMode == ExecutorAccessMode.CleanNeverTouch;
     public bool IsRunning => Pid > 0;

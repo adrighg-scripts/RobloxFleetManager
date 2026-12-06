@@ -18,6 +18,7 @@ public sealed class AccountConfig
     public string Description { get; set; } = string.Empty;
     public long UserId { get; set; }
     public string EncryptedCookie { get; set; } = string.Empty;
+    public string EncryptedPassword { get; set; } = string.Empty;
     public long TargetPlaceId { get; set; }
     public string PrivateServerUrl { get; set; } = string.Empty;
     public string TargetJobId { get; set; } = string.Empty;
@@ -58,13 +59,16 @@ public sealed class AppConfig
     public bool HidePotassiumWindow { get; set; } = true;
     public bool AutoStartPotassiumHidden { get; set; } = true;
     public bool StrictCleanBlockExecutorLaunch { get; set; } = true;
+    public bool AutoReLoginExpiredAccounts { get; set; } = true;
+    public bool AdoptExistingRobloxOnStartup { get; set; } = true;
+    public bool SkipAutoStartIfAlreadyValid { get; set; } = true;
     public List<string> RecentScripts { get; set; } = new();
 
     // Performance & Resource Optimization
-    public int StaggerLaunchSeconds { get; set; } = 4;
+    public int StaggerLaunchSeconds { get; set; } = 15;
     public int BackgroundFpsCap { get; set; } = 8;
     public int FocusFpsCap { get; set; } = 60;
-    public bool Disable3dRenderingInBackground { get; set; } = false;
+    public bool Disable3dRenderingInBackground { get; set; } = true;
     public bool MuteBackgroundAudio { get; set; } = true;
     public bool EnableEcoQoS { get; set; } = true;
     public bool LowerBackgroundPriority { get; set; } = true;

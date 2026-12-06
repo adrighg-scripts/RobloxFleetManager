@@ -171,7 +171,7 @@ public sealed class WatchdogService : IDisposable
         foreach (var inst in _manager.Instances.ToList())
         {
             if (!inst.DesiredRunning || inst.IsNormalWindow || !inst.AutoRestart) continue;
-            if (inst.Status is InstanceRunStatus.Starting or InstanceRunStatus.Queued or InstanceRunStatus.Restarting)
+            if (inst.Status is InstanceRunStatus.Starting or InstanceRunStatus.Queued or InstanceRunStatus.Restarting or InstanceRunStatus.Error)
                 continue;
 
             // 1. Dead process auto-restart
@@ -198,9 +198,16 @@ public sealed class WatchdogService : IDisposable
                 }
             }
 
-            // 3. Executor-enabled instances: use reliable Bridge Heartbeat telemetry
+            // 3. Executor-enabled instances: use reliable Bridge Heartbeat + passive log expired-token inspection
             if (!inst.IsCleanIsolated)
             {
+                string? bridgeLogEvent = InspectPassiveRobloxLog(inst);
+                if (bridgeLogEvent != null)
+                {
+                    await _manager.RestartInstanceAsync(inst.AccountId, bridgeLogEvent);
+                    continue;
+                }
+
                 if (inst.ExecutorConnected && inst.LastHeartbeatUtc.HasValue)
                 {
                     double staleSec = (now - inst.LastHeartbeatUtc.Value).TotalSeconds;
@@ -260,11 +267,18 @@ public sealed class WatchdogService : IDisposable
                         continue;
                     }
 
-                    double joinSec = (now - inst.JoinStartedUtc.Value).TotalSeconds;
-                    if (joinSec > _configStore.Config.JoinTimeoutSeconds + 45)
+                    if (!inst.IsInGameReported)
                     {
-                        await _manager.RestartInstanceAsync(inst.AccountId, "Join / Bridge startup timeout");
-                        continue;
+                        double joinSec = (now - inst.JoinStartedUtc.Value).TotalSeconds;
+                        if (joinSec > _configStore.Config.JoinTimeoutSeconds + 45)
+                        {
+                            await _manager.RestartInstanceAsync(inst.AccountId, "Join / startup timeout");
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        inst.HomeWarningSinceUtc = null;
                     }
                 }
             }
@@ -351,6 +365,20 @@ public sealed class WatchdogService : IDisposable
                 inst.Status = InstanceRunStatus.InGame;
                 inst.IsInGameReported = true;
                 inst.StatusDetail = $"In-Game (Clean · Place {inst.PlaceId})";
+            }
+
+            if (chunk.Contains("expired token", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("token has expired", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("token expired", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("authentication token", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("invalid authentication ticket", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("security token", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("Error code: 291", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("Error code: 292", StringComparison.OrdinalIgnoreCase))
+            {
+                inst.LastErrorCode = "Expired token";
+                inst.Status = InstanceRunStatus.Error;
+                return "Expired token";
             }
 
             if (chunk.Contains("Disconnected from game", StringComparison.OrdinalIgnoreCase) ||

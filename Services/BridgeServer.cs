@@ -120,6 +120,8 @@ public sealed class BridgeServer : IDisposable
                     await WriteJsonAsync(res, 403, new { allowed = false, isolated = true, reason = "CLEAN_NEVER_TOUCH" });
                     return;
                 }
+                if (inst.Pid == 0)
+                    _manager.TryBindExternalProcessForInstance(inst);
                 await WriteJsonAsync(res, 200, new { allowed = true, isolated = false });
                 return;
             }
@@ -138,6 +140,8 @@ public sealed class BridgeServer : IDisposable
                     return;
                 }
 
+                if (inst.Pid == 0)
+                    _manager.TryBindExternalProcessForInstance(inst);
                 inst.ExecutorConnected = true;
                 inst.LastHeartbeatUtc = DateTime.UtcNow;
 
