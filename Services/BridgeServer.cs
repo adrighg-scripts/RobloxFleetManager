@@ -499,11 +499,14 @@ public sealed class BridgeServer : IDisposable
                     return;
                 }
 
-                if (req.QueryString["focus"] == "1" && !inst.IsFocused)
+                if (req.QueryString["fg"] == "1" && !inst.IsFocused)
                     _manager.FocusInstance(inst.AccountId);
+                else if (req.QueryString["focus"] == "1" && !inst.IsFocused)
+                    inst.IsFocused = true;
 
-                int width = int.TryParse(req.QueryString["w"], out int wParsed) ? Math.Clamp(wParsed, 320, 1920) : 960;
-                int quality = int.TryParse(req.QueryString["q"], out int qParsed) ? Math.Clamp(qParsed, 30, 95) : 70;
+                int rawW = int.TryParse(req.QueryString["w"], out int wParsed) ? wParsed : 1280;
+                int width = rawW == 0 ? 0 : Math.Clamp(rawW, 320, 1920);
+                int quality = int.TryParse(req.QueryString["q"], out int qParsed) ? Math.Clamp(qParsed, 35, 95) : 85;
                 byte[]? jpeg = RemoteControlInterop.CaptureWindowJpeg(inst.Hwnd, width, quality);
                 if (jpeg == null || jpeg.Length == 0)
                 {
@@ -536,8 +539,12 @@ public sealed class BridgeServer : IDisposable
                     return;
                 }
 
-                if (!inst.IsFocused)
+                bool fgMode = bodyJson.TryGetProperty("fg", out var fgEl) && fgEl.ValueKind == JsonValueKind.True;
+                bool bgOnly = !fgMode;
+                if (fgMode && !inst.IsFocused)
                     _manager.FocusInstance(inst.AccountId);
+                else if (!inst.IsFocused)
+                    inst.IsFocused = true;
 
                 string kind = (bodyJson.TryGetProperty("kind", out var kEl) ? kEl.GetString() : "click") ?? "click";
                 string kindLower = kind.Trim().ToLowerInvariant();
@@ -559,7 +566,7 @@ public sealed class BridgeServer : IDisposable
                         int dx = bodyJson.TryGetProperty("dx", out var dxEl) && dxEl.TryGetInt32(out int dxv) ? dxv : 0;
                         int dy = bodyJson.TryGetProperty("dy", out var dyEl) && dyEl.TryGetInt32(out int dyv) ? dyv : 0;
                         int delta = bodyJson.TryGetProperty("delta", out var dEl) && dEl.TryGetInt32(out int dv) ? dv : 0;
-                        RemoteControlInterop.SendMouseAction(hwnd, kindLower, x, y, button, dx, dy, delta);
+                        RemoteControlInterop.SendMouseAction(hwnd, kindLower, x, y, button, dx, dy, delta, backgroundOnly: bgOnly);
                         break;
                     }
                     case "keydown":
@@ -567,7 +574,7 @@ public sealed class BridgeServer : IDisposable
                     case "keypress":
                     {
                         string key = (bodyJson.TryGetProperty("key", out var keyEl) ? keyEl.GetString() : "") ?? "";
-                        RemoteControlInterop.SendKeyAction(hwnd, key, kindLower);
+                        RemoteControlInterop.SendKeyAction(hwnd, key, kindLower, backgroundOnly: bgOnly);
                         break;
                     }
                     case "type":
@@ -575,7 +582,7 @@ public sealed class BridgeServer : IDisposable
                         string text = (bodyJson.TryGetProperty("text", out var txtEl) ? txtEl.GetString() : "") ?? "";
                         bool chat = bodyJson.TryGetProperty("openChat", out var chEl) && chEl.ValueKind == JsonValueKind.True;
                         bool enter = !bodyJson.TryGetProperty("pressEnter", out var enEl) || enEl.ValueKind != JsonValueKind.False;
-                        RemoteControlInterop.SendText(hwnd, text, chat, enter);
+                        RemoteControlInterop.SendText(hwnd, text, chat, enter, backgroundOnly: bgOnly);
                         break;
                     }
                     case "reset_keys":
