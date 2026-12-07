@@ -137,8 +137,22 @@ public static class Win32Interop
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     public static extern nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong);
 
+    public const uint WAIT_OBJECT_0 = 0x00000000;
+    public const uint WAIT_ABANDONED = 0x00000080;
+    public const uint WAIT_TIMEOUT = 0x00000102;
+    private const int ERROR_ALREADY_EXISTS = 183;
+    public const string MultiRobloxMutexName = "ROBLOX_singletonMutex";
+    public const string MultiRobloxEventName = "ROBLOX_singletonEvent";
+    public const string FleetMutexOwnerMarkerName = "Local\\RFM_MutexOwnerActive";
+
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern nint CreateMutex(nint lpMutexAttributes, bool bInitialOwner, string lpName);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern uint WaitForSingleObject(nint hHandle, uint dwMilliseconds);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool ReleaseMutex(nint hMutex);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern nint CreateEvent(nint lpEventAttributes, bool bManualReset, bool bInitialState, string lpName);
@@ -147,7 +161,7 @@ public static class Win32Interop
     private static extern nint OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool CloseHandle(nint hObject);
+    public static extern bool CloseHandle(nint hObject);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetPriorityClass(nint hProcess, uint dwPriorityClass);
@@ -443,12 +457,45 @@ public static class Win32Interop
 
     public static bool AcquireMultiRobloxLocks(out List<nint> handles)
     {
+        bool ok = AcquireMultiRobloxLocks(out nint hMutex, out nint hEvent, out bool _);
         handles = new List<nint>();
-        nint hMutex = CreateMutex(0, true, "ROBLOX_singletonMutex");
         if (hMutex != 0) handles.Add(hMutex);
-        nint hEvent = CreateEvent(0, true, false, "ROBLOX_singletonEvent");
         if (hEvent != 0) handles.Add(hEvent);
+        return ok;
+    }
+
+    public static bool AcquireMultiRobloxLocks(out nint hMutex, out nint hEvent, out bool ownsMutex)
+    {
+        hEvent = CreateEvent(0, true, false, MultiRobloxEventName);
+        hMutex = CreateMutex(0, true, MultiRobloxMutexName);
+        int err = Marshal.GetLastWin32Error();
+        ownsMutex = hMutex != 0 && err != ERROR_ALREADY_EXISTS;
+        if (hMutex != 0 && !ownsMutex)
+        {
+            uint wait = WaitForSingleObject(hMutex, 0);
+            ownsMutex = wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED;
+        }
         return hMutex != 0;
+    }
+
+    public static bool TryAcquireMutexNow(nint hMutex, uint timeoutMs = 0)
+    {
+        if (hMutex == 0) return false;
+        uint wait = WaitForSingleObject(hMutex, timeoutMs);
+        return wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED;
+    }
+
+    public static bool IsFleetHoldingSingletonMutex()
+    {
+        try
+        {
+            using var ev = EventWaitHandle.OpenExisting(FleetMutexOwnerMarkerName);
+            return ev.WaitOne(0);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]

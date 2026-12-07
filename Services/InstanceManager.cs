@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Data;
 using RobloxFleetManager.Controls;
 using RobloxFleetManager.Models;
 using RobloxFleetManager.Native;
@@ -64,6 +65,9 @@ public sealed class InstanceManager : IDisposable
     private EventWaitHandle? _mutexKeepEvent;
     private readonly SemaphoreSlim _launchGate = new(1, 1);
     private readonly object _versionCopyLock = new();
+    private readonly object _instancesSyncLock = new();
+    private readonly object _consoleSyncLock = new();
+    private readonly object _watchdogSyncLock = new();
     private readonly ConcurrentDictionary<string, ConcurrentQueue<ScriptExecutionItem>> _scriptQueues = new();
     private readonly ConcurrentDictionary<string, (long placeId, string jobId)> _pendingRejoins = new();
     private DateTime _lastLaunchUtc = DateTime.MinValue;
@@ -100,6 +104,7 @@ public sealed class InstanceManager : IDisposable
         _weao = weao;
         _auth = auth;
 
+        EnableWpfCollectionSync();
         StartExternalMutexHolder();
 
         LoadPreviousSessionSnapshot();
@@ -152,6 +157,17 @@ public sealed class InstanceManager : IDisposable
         }
     }
 
+    private void EnableWpfCollectionSync()
+    {
+        try
+        {
+            BindingOperations.EnableCollectionSynchronization(Instances, _instancesSyncLock);
+            BindingOperations.EnableCollectionSynchronization(ConsoleLogs, _consoleSyncLock);
+            BindingOperations.EnableCollectionSynchronization(WatchdogEvents, _watchdogSyncLock);
+        }
+        catch { }
+    }
+
     private void StartExternalMutexHolder()
     {
         try
@@ -179,8 +195,56 @@ public sealed class InstanceManager : IDisposable
         }
         catch { }
 
-        Win32Interop.AcquireMultiRobloxLocks(out var handles);
-        _mutexHandles.AddRange(handles);
+        // Fallback: keep a dedicated non-exiting thread so Win32 mutex thread affinity is preserved
+        // and ownership is claimed immediately if an existing lock holder exits.
+        var fallbackReady = new ManualResetEventSlim(false);
+        var t = new Thread(() =>
+        {
+            Win32Interop.AcquireMultiRobloxLocks(out nint hMutex, out nint hEvent, out bool ownsMutex);
+            if (hMutex != 0) lock (_mutexHandles) _mutexHandles.Add(hMutex);
+            if (hEvent != 0) lock (_mutexHandles) _mutexHandles.Add(hEvent);
+            EventWaitHandle? ownerMarker = null;
+
+            void MarkOwned()
+            {
+                ownsMutex = true;
+                try
+                {
+                    ownerMarker ??= new EventWaitHandle(true, EventResetMode.ManualReset, Win32Interop.FleetMutexOwnerMarkerName);
+                    ownerMarker.Set();
+                }
+                catch { }
+            }
+
+            if (ownsMutex) MarkOwned();
+            fallbackReady.Set();
+
+            while (!_cts.IsCancellationRequested)
+            {
+                if (!ownsMutex && hMutex != 0)
+                {
+                    if (Win32Interop.TryAcquireMutexNow(hMutex, 350))
+                        MarkOwned();
+                }
+                else
+                {
+                    Thread.Sleep(400);
+                }
+            }
+
+            try { ownerMarker?.Reset(); } catch { }
+            ownerMarker?.Dispose();
+            if (ownsMutex && hMutex != 0)
+            {
+                try { Win32Interop.ReleaseMutex(hMutex); } catch { }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "RFM_MutexFallbackOwner"
+        };
+        t.Start();
+        fallbackReady.Wait(1000);
     }
 
     public void KeepInstancesOpenOnExit()
@@ -267,8 +331,11 @@ public sealed class InstanceManager : IDisposable
         catch { }
         RunOnUi(() =>
         {
-            WatchdogEvents.Insert(0, new WatchdogLogEntry(accountId, message, FormatCensoredText));
-            while (WatchdogEvents.Count > 300) WatchdogEvents.RemoveAt(WatchdogEvents.Count - 1);
+            lock (_watchdogSyncLock)
+            {
+                WatchdogEvents.Insert(0, new WatchdogLogEntry(accountId, message, FormatCensoredText));
+                while (WatchdogEvents.Count > 300) WatchdogEvents.RemoveAt(WatchdogEvents.Count - 1);
+            }
         });
     }
 
@@ -283,15 +350,18 @@ public sealed class InstanceManager : IDisposable
         }
         RunOnUi(() =>
         {
-            ConsoleLogs.Add(new ConsoleLogEntry(FormatCensoredText)
+            lock (_consoleSyncLock)
             {
-                AccountId = accountId,
-                UserId = userId,
-                AccountName = username,
-                Level = level,
-                Text = text
-            });
-            while (ConsoleLogs.Count > 500) ConsoleLogs.RemoveAt(0);
+                ConsoleLogs.Add(new ConsoleLogEntry(FormatCensoredText)
+                {
+                    AccountId = accountId,
+                    UserId = userId,
+                    AccountName = username,
+                    Level = level,
+                    Text = text
+                });
+                while (ConsoleLogs.Count > 500) ConsoleLogs.RemoveAt(0);
+            }
         });
     }
 
@@ -299,52 +369,55 @@ public sealed class InstanceManager : IDisposable
     {
         RunOnUi(() =>
         {
-            var accounts = _configStore.Config.Accounts;
-            var ids = accounts.Select(a => a.Id).ToHashSet();
-
-            for (int i = Instances.Count - 1; i >= 0; i--)
+            lock (_instancesSyncLock)
             {
-                if (!ids.Contains(Instances[i].AccountId))
-                    Instances.RemoveAt(i);
-            }
+                var accounts = _configStore.Config.Accounts;
+                var ids = accounts.Select(a => a.Id).ToHashSet();
 
-            foreach (var acc in accounts)
-            {
-                var inst = Instances.FirstOrDefault(x => x.AccountId == acc.Id);
-                if (inst == null)
+                for (int i = Instances.Count - 1; i >= 0; i--)
                 {
-                    inst = new InstanceState
-                    {
-                        AccountId = acc.Id,
-                        AccountName = string.IsNullOrWhiteSpace(acc.Username) ? acc.Id : acc.Username,
-                        Alias = acc.Alias,
-                        Description = acc.Description,
-                        HideUsernames = _configStore.Config.HideUsernames,
-                        UserId = acc.UserId,
-                        ExecutorMode = acc.ExecutorMode,
-                        GroupName = acc.GroupName,
-                        AlwaysNormalMode = acc.AlwaysNormalMode,
-                        GroupNormalMode = IsGroupNormalMode(acc.GroupName),
-                        AutoRestart = acc.AutoRestart,
-                        PlaceId = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId
-                    };
-                    Instances.Add(inst);
+                    if (!ids.Contains(Instances[i].AccountId))
+                        Instances.RemoveAt(i);
                 }
-                else
+
+                foreach (var acc in accounts)
                 {
-                    inst.AccountName = string.IsNullOrWhiteSpace(acc.Username) ? acc.Id : acc.Username;
-                    inst.Alias = acc.Alias;
-                    inst.Description = acc.Description;
-                    inst.HideUsernames = _configStore.Config.HideUsernames;
-                    inst.UserId = acc.UserId;
-                    inst.ExecutorMode = acc.ExecutorMode;
-                    inst.GroupName = acc.GroupName;
-                    inst.AlwaysNormalMode = acc.AlwaysNormalMode;
-                    inst.GroupNormalMode = IsGroupNormalMode(acc.GroupName);
-                    inst.AutoRestart = acc.AutoRestart;
-                    if (inst.Pid == 0)
-                        inst.PlaceId = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId;
-                    inst.RefreshModeBadges();
+                    var inst = Instances.FirstOrDefault(x => x.AccountId == acc.Id);
+                    if (inst == null)
+                    {
+                        inst = new InstanceState
+                        {
+                            AccountId = acc.Id,
+                            AccountName = string.IsNullOrWhiteSpace(acc.Username) ? acc.Id : acc.Username,
+                            Alias = acc.Alias,
+                            Description = acc.Description,
+                            HideUsernames = _configStore.Config.HideUsernames,
+                            UserId = acc.UserId,
+                            ExecutorMode = acc.ExecutorMode,
+                            GroupName = acc.GroupName,
+                            AlwaysNormalMode = acc.AlwaysNormalMode,
+                            GroupNormalMode = IsGroupNormalMode(acc.GroupName),
+                            AutoRestart = acc.AutoRestart,
+                            PlaceId = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId
+                        };
+                        Instances.Add(inst);
+                    }
+                    else
+                    {
+                        inst.AccountName = string.IsNullOrWhiteSpace(acc.Username) ? acc.Id : acc.Username;
+                        inst.Alias = acc.Alias;
+                        inst.Description = acc.Description;
+                        inst.HideUsernames = _configStore.Config.HideUsernames;
+                        inst.UserId = acc.UserId;
+                        inst.ExecutorMode = acc.ExecutorMode;
+                        inst.GroupName = acc.GroupName;
+                        inst.AlwaysNormalMode = acc.AlwaysNormalMode;
+                        inst.GroupNormalMode = IsGroupNormalMode(acc.GroupName);
+                        inst.AutoRestart = acc.AutoRestart;
+                        if (inst.Pid == 0)
+                            inst.PlaceId = acc.TargetPlaceId > 0 ? acc.TargetPlaceId : _configStore.Config.DefaultPlaceId;
+                        inst.RefreshModeBadges();
+                    }
                 }
             }
         });
@@ -1444,7 +1517,13 @@ public sealed class InstanceManager : IDisposable
     private static void RunOnUi(Action action)
     {
         var disp = Application.Current?.Dispatcher;
-        if (disp == null || disp.CheckAccess()) action();
+        if (disp == null)
+        {
+            action();
+            return;
+        }
+        if (disp.HasShutdownStarted || disp.HasShutdownFinished) return;
+        if (disp.CheckAccess()) action();
         else disp.BeginInvoke(action);
     }
 

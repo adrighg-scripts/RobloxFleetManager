@@ -31,7 +31,23 @@ public static class Program
         string readyName = args.Length > 2 ? args[2] : string.Empty;
         string keepName = args.Length > 3 ? args[3] : string.Empty;
 
-        Win32Interop.AcquireMultiRobloxLocks(out var handles);
+        Win32Interop.AcquireMultiRobloxLocks(out nint hMutex, out nint hEvent, out bool ownsMutex);
+        EventWaitHandle? ownerMarker = null;
+
+        void MarkOwned()
+        {
+            ownsMutex = true;
+            try
+            {
+                ownerMarker ??= new EventWaitHandle(true, EventResetMode.ManualReset, Win32Interop.FleetMutexOwnerMarkerName);
+                ownerMarker.Set();
+            }
+            catch { }
+        }
+
+        if (ownsMutex)
+            MarkOwned();
+
         if (!string.IsNullOrWhiteSpace(readyName))
         {
             try
@@ -54,11 +70,19 @@ public static class Program
             try { parentProc = Process.GetProcessById(parentPid); } catch { }
         }
 
-        bool keepOpen = false;
         while (true)
         {
-            if (keepEv != null && keepEv.WaitOne(0))
-                keepOpen = true;
+            if (!ownsMutex && hMutex != 0)
+            {
+                // Keep waiting on this exact thread (Win32 mutex thread affinity!) so we immediately
+                // claim ROBLOX_singletonMutex if an earlier holder or stray Roblox process releases it.
+                if (Win32Interop.TryAcquireMutexNow(hMutex, 350))
+                    MarkOwned();
+            }
+            else
+            {
+                Thread.Sleep(400);
+            }
 
             bool parentExited = true;
             if (parentProc != null)
@@ -68,9 +92,6 @@ public static class Program
 
             if (parentExited)
             {
-                if (!keepOpen)
-                    break;
-
                 int robloxCount = 0;
                 try
                 {
@@ -80,16 +101,24 @@ public static class Program
                 }
                 catch { }
 
-                if (robloxCount <= 1)
+                // Never drop ROBLOX_singletonMutex while ANY RobloxPlayerBeta is still running;
+                // otherwise even 1 remaining client immediately grabs the mutex and breaks future launches.
+                if (robloxCount == 0)
                     break;
             }
-
-            Thread.Sleep(450);
         }
 
+        try { ownerMarker?.Reset(); } catch { }
+        ownerMarker?.Dispose();
         keepEv?.Dispose();
         parentProc?.Dispose();
-        GC.KeepAlive(handles);
+
+        if (ownsMutex && hMutex != 0)
+        {
+            try { Win32Interop.ReleaseMutex(hMutex); } catch { }
+        }
+        if (hMutex != 0) Win32Interop.CloseHandle(hMutex);
+        if (hEvent != 0) Win32Interop.CloseHandle(hEvent);
         return 0;
     }
 }
