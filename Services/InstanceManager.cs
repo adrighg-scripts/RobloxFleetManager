@@ -807,7 +807,15 @@ public sealed class InstanceManager : IDisposable
             inst.LastErrorCode = string.Empty;
         }
 
-        if (quickDeath || inst.Pid <= 0)
+        bool isKickOrDisconnect = reason.Contains("Disconnect", StringComparison.OrdinalIgnoreCase) ||
+                                  reason.Contains("another device", StringComparison.OrdinalIgnoreCase) ||
+                                  reason.Contains("different device", StringComparison.OrdinalIgnoreCase) ||
+                                  reason.Contains("273", StringComparison.OrdinalIgnoreCase) ||
+                                  reason.Contains("277", StringComparison.OrdinalIgnoreCase) ||
+                                  reason.Contains("267", StringComparison.OrdinalIgnoreCase) ||
+                                  reason.Contains("Kick", StringComparison.OrdinalIgnoreCase);
+
+        if ((quickDeath || inst.Pid <= 0) && !isKickOrDisconnect)
         {
             if (!inst.RapidFailureWindowStartUtc.HasValue || (now - inst.RapidFailureWindowStartUtc.Value).TotalSeconds > 150)
             {

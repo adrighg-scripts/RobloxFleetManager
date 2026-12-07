@@ -86,11 +86,15 @@ if gate.isolated == true or gate.allowed == false then
     return
 end
 
+local GuiService = game:GetService("GuiService")
 local lastErrorCode = ""
 local isHomeApp = (game.PlaceId == 0)
 
 pcall(function()
-    local GuiService = game:GetService("GuiService")
+    local initialErr = GuiService:GetErrorMessage()
+    if type(initialErr) == "string" and initialErr ~= "" then
+        lastErrorCode = initialErr
+    end
     GuiService.ErrorMessageChanged:Connect(function(msg)
         if type(msg) == "string" and msg ~= "" then
             lastErrorCode = msg
@@ -162,6 +166,10 @@ end)
 task.spawn(function()
     while true do
         local okLoop, stopLoop = pcall(function()
+            local okErr, curErr = pcall(function() return GuiService:GetErrorMessage() end)
+            if okErr and type(curErr) == "string" and curErr ~= "" then
+                lastErrorCode = curErr
+            end
             local reply = postJson("/bridge/heartbeat", {
                 userId = lp.UserId,
                 username = lp.Name,

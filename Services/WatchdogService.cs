@@ -382,14 +382,26 @@ public sealed class WatchdogService : IDisposable
             }
 
             if (chunk.Contains("Disconnected from game", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("Client has been disconnected", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("This game has been disconnected", StringComparison.OrdinalIgnoreCase) ||
                 chunk.Contains("Connection lost", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("Lost connection with reason", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("another device", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("different device", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("Session Transition FSM: Error Occurred", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("You were kicked", StringComparison.OrdinalIgnoreCase) ||
                 chunk.Contains("OnStopConnection", StringComparison.OrdinalIgnoreCase) ||
+                chunk.Contains("Error code: 273", StringComparison.OrdinalIgnoreCase) ||
                 chunk.Contains("Error code: 277", StringComparison.OrdinalIgnoreCase) ||
                 chunk.Contains("Error code: 279", StringComparison.OrdinalIgnoreCase) ||
                 chunk.Contains("Error code: 267", StringComparison.OrdinalIgnoreCase) ||
                 chunk.Contains("Error code: 268", StringComparison.OrdinalIgnoreCase))
             {
                 inst.Status = InstanceRunStatus.Disconnected;
+                if (chunk.Contains("another device", StringComparison.OrdinalIgnoreCase) ||
+                    chunk.Contains("different device", StringComparison.OrdinalIgnoreCase) ||
+                    chunk.Contains("Error code: 273", StringComparison.OrdinalIgnoreCase))
+                    return "Disconnected (joined from another device / 273)";
                 return "Disconnected from server";
             }
 
