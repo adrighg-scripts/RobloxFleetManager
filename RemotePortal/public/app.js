@@ -6,6 +6,9 @@
     fleetOnline: false,
     overview: null,
     activeTab: 'accounts',
+    statusFilter: 'all',
+    searchQuery: '',
+    viewMode: 'list',
     remoteTarget: '',
     streamTimer: null,
     streaming: false,
@@ -75,6 +78,30 @@
   }
 
   document.querySelectorAll('.nav-item, .mnav-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+  $('toggleTargetBarBtn').addEventListener('click', () => {
+    const hidden = $('targetDrawer').classList.toggle('hidden');
+    $('toggleTargetBarBtn').textContent = hidden ? 'Target Place / Server ▾' : 'Target Place / Server ▴';
+  });
+
+  $('accStatusTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-filter]');
+    if (!btn) return;
+    state.statusFilter = btn.dataset.filter;
+    document.querySelectorAll('#accStatusTabs .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    rerenderAccountsFromState();
+  });
+
+  $('accSearchInput').addEventListener('input', (e) => {
+    state.searchQuery = e.target.value.trim().toLowerCase();
+    rerenderAccountsFromState();
+  });
+
+  $('viewModeBtn').addEventListener('click', () => {
+    state.viewMode = state.viewMode === 'list' ? 'cards' : 'list';
+    $('viewModeBtn').textContent = state.viewMode === 'list' ? 'View: List' : 'View: Cards';
+    rerenderAccountsFromState();
+  });
 
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -152,15 +179,12 @@
       $('kpiRunning').textContent = `${running.length} / ${accounts.length}`;
       $('kpiBridge').textContent = `${bridged.length}`;
       $('kpiRam').textContent = `${Math.round(st.totalRamMb || 0)} MB`;
-      $('kpiWeao').textContent = st.weao?.currentWindows ? String(st.weao.currentWindows).slice(0, 14) : '--';
-      $('fleetSummaryLine').textContent = online
-        ? `${running.length} running instances · ${bridged.length} connected to executor bridge`
-        : 'Fleet Studio is closed on host PC. Click "Start Fleet on PC" to launch it.';
+      $('kpiWeao').textContent = st.weao?.currentWindows ? String(st.weao.currentWindows).slice(0, 12) : '--';
 
       const savedSel = $('savedPlacesSelect');
       const curSaved = savedSel.value;
       const saved = ov.accountsData?.savedPlaces || [];
-      savedSel.innerHTML = '<option value="">Saved Places...</option>' +
+      savedSel.innerHTML = '<option value="">Presets...</option>' +
         saved.map((p) => `<option value="${p.placeId}">${escapeHtml(p.name)} (${p.placeId})</option>`).join('');
       if (curSaved) savedSel.value = curSaved;
       if (!$('launchPlaceInput').value && ov.accountsData?.defaultPlaceId) {
@@ -190,7 +214,7 @@
         $('executorInfoLabel').textContent = `Active Executor: ${ov.accountsData.activeExecutor.Name || ov.accountsData.activeExecutor.name || 'Executor'}`;
       }
 
-      renderAccountsGrid(accounts, grpSel.value || 'all');
+      rerenderAccountsFromState();
       renderRemoteChips(running);
     } catch { }
   }
@@ -199,40 +223,107 @@
     return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function renderAccountsGrid(accounts, groupFilter) {
-    const grid = $('accountsGrid');
-    const filtered = groupFilter && groupFilter !== 'all'
-      ? accounts.filter((a) => (a.groupName || 'Default').toLowerCase() === groupFilter.toLowerCase())
-      : accounts;
-    if (!filtered.length) {
-      grid.innerHTML = '<div class="card glass muted">No accounts found in this view.</div>';
-      return;
-    }
-    grid.innerHTML = filtered.map((a) => {
-      const running = a.pid > 0;
-      const inGame = a.status === 'InGame';
-      const pillCls = inGame ? 'pill pill-ingame' : (running ? 'pill pill-starting' : 'pill');
-      const statusText = running ? (a.statusDetail || a.status) : 'Offline';
-      const modeBadge = a.isClean ? '<span class="pill pill-clean">CLEAN</span>' : (a.executorConnected ? '<span class="pill pill-ingame">Bridge OK</span>' : '');
+  function rerenderAccountsFromState() {
+    renderAccountsGrouped(state.overview?.accountsData?.accounts || []);
+  }
+
+  function renderAccountItemHtml(a) {
+    const running = a.pid > 0;
+    const inGame = a.status === 'InGame';
+    const dotCls = inGame ? 'acc-dot ingame' : (running ? 'acc-dot starting' : 'acc-dot');
+    const pillCls = inGame ? 'pill pill-ingame' : (running ? 'pill pill-starting' : 'pill');
+    const statusText = running ? (a.statusDetail || a.status) : 'Offline';
+    const modeBadge = a.isClean
+      ? '<span class="pill pill-clean">CLEAN</span>'
+      : (running ? (a.executorConnected ? '<span class="pill pill-ingame">Bridge</span>' : '<span class="pill pill-starting">Wait Bridge</span>') : '');
+    const metricsText = running
+      ? `PID ${a.pid} · ${a.ramMb} MB · ${escapeHtml(a.uptime || '--')}`
+      : `Place ${a.targetPlaceId || 'Default'}`;
+    const actionsHtml = !running
+      ? `<button class="btn btn-primary btn-xs" data-act="launch" data-id="${a.accountId}">Launch</button>`
+      : `<button class="btn btn-accent btn-xs" data-act="remote" data-id="${a.accountId}">Remote</button>
+         <button class="btn btn-secondary btn-xs" data-act="restart" data-id="${a.accountId}">Restart</button>
+         <button class="btn btn-danger btn-xs" data-act="stop" data-id="${a.accountId}">Stop</button>`;
+
+    if (state.viewMode === 'cards') {
       return `
-        <div class="acc-card glass">
+        <div class="acc-card">
           <div class="acc-top">
-            <div>
-              <div class="acc-name">${escapeHtml(a.alias || a.username)}</div>
-              <div class="acc-meta">@${escapeHtml(a.username)} · ${escapeHtml(a.groupName || 'Default')}</div>
+            <div class="acc-main">
+              <span class="${dotCls}"></span>
+              <div>
+                <div class="acc-name">${escapeHtml(a.alias || a.username)}</div>
+                <div class="acc-sub">@${escapeHtml(a.username)}</div>
+              </div>
             </div>
             <span class="${pillCls}">${escapeHtml(statusText)}</span>
           </div>
-          <div class="acc-detail">
-            ${modeBadge}
-            ${running ? `<span class="mono-sm">PID ${a.pid} · ${a.ramMb} MB · ${escapeHtml(a.uptime || '--')}</span>` : `<span class="mono-sm">Place ${a.targetPlaceId || 'Default'}</span>`}
+          <div class="acc-badges">${modeBadge} <span class="mono-sm">${metricsText}</span></div>
+          <div class="acc-actions">${actionsHtml}</div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="acc-row">
+        <div class="acc-main">
+          <span class="${dotCls}"></span>
+          <div style="min-width:0">
+            <div class="acc-name">${escapeHtml(a.alias || a.username)}</div>
+            <div class="acc-sub">@${escapeHtml(a.username)}</div>
           </div>
-          <div class="acc-actions">
-            ${!running
-              ? `<button class="btn btn-primary btn-xs" data-act="launch" data-id="${a.accountId}">Launch</button>`
-              : `<button class="btn btn-accent btn-xs" data-act="remote" data-id="${a.accountId}">Remote Control</button>
-                 <button class="btn btn-secondary btn-xs" data-act="restart" data-id="${a.accountId}">Restart</button>
-                 <button class="btn btn-danger btn-xs" data-act="stop" data-id="${a.accountId}">Stop</button>`}
+        </div>
+        <div class="acc-badges">
+          <span class="${pillCls}">${escapeHtml(statusText)}</span>
+          ${modeBadge}
+        </div>
+        <div class="acc-metrics">${metricsText}</div>
+        <div class="acc-row-actions">${actionsHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderAccountsGrouped(accounts) {
+    const grid = $('accountsGrid');
+    let list = accounts.slice();
+    if (state.statusFilter === 'running') list = list.filter((a) => a.pid > 0);
+    if (state.statusFilter === 'offline') list = list.filter((a) => a.pid <= 0);
+    if (state.searchQuery) {
+      list = list.filter((a) =>
+        (a.username || '').toLowerCase().includes(state.searchQuery) ||
+        (a.alias || '').toLowerCase().includes(state.searchQuery) ||
+        (a.groupName || '').toLowerCase().includes(state.searchQuery));
+    }
+
+    if (!list.length) {
+      grid.innerHTML = '<div class="card glass muted">No accounts match this filter.</div>';
+      return;
+    }
+
+    const groups = new Map();
+    for (const a of list) {
+      const g = a.groupName || 'Default';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(a);
+    }
+
+    grid.innerHTML = [...groups.entries()].map(([grpName, items]) => {
+      const activeCount = items.filter((i) => i.pid > 0).length;
+      const bodyCls = state.viewMode === 'cards' ? 'accounts-cards-grid' : 'acc-list';
+      return `
+        <div class="group-block glass">
+          <div class="group-head">
+            <div class="group-title">
+              <span>${escapeHtml(grpName)}</span>
+              <span class="pill ${activeCount > 0 ? 'pill-ingame' : ''}">${activeCount} / ${items.length} active</span>
+            </div>
+            <div class="group-actions">
+              <button class="btn btn-primary btn-xs" data-grp-act="launch" data-grp="${escapeHtml(grpName)}">Launch Group</button>
+              <button class="btn btn-danger btn-xs" data-grp-act="stop" data-grp="${escapeHtml(grpName)}" ${activeCount === 0 ? 'disabled' : ''}>Stop</button>
+            </div>
+          </div>
+          <div class="${bodyCls}">
+            ${items.map(renderAccountItemHtml).join('')}
           </div>
         </div>
       `;
@@ -240,6 +331,25 @@
   }
 
   $('accountsGrid').addEventListener('click', async (e) => {
+    const grpBtn = e.target.closest('button[data-grp-act]');
+    if (grpBtn) {
+      const act = grpBtn.dataset.grpAct;
+      const grp = grpBtn.dataset.grp;
+      try {
+        if (act === 'launch') {
+          const placeId = Number($('launchPlaceInput').value.trim()) || 0;
+          const jobId = $('launchJobInput').value.trim() || null;
+          await api('/api/fleet/launch', { method: 'POST', body: JSON.stringify({ target: `group:${grp}`, placeId, jobId }) });
+          toast(`Launching '${grp}'...`);
+        } else {
+          await api('/api/fleet/stop', { method: 'POST', body: JSON.stringify({ target: `group:${grp}` }) });
+          toast(`Stopped '${grp}'`);
+        }
+        refreshOverview();
+      } catch (err) { toast(err.message, true); }
+      return;
+    }
+
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
@@ -267,7 +377,6 @@
   });
 
   $('savedPlacesSelect').addEventListener('change', (e) => { if (e.target.value) $('launchPlaceInput').value = e.target.value; });
-  $('groupFilterSelect').addEventListener('change', () => renderAccountsGrid(state.overview?.accountsData?.accounts || [], $('groupFilterSelect').value));
 
   $('launchAllBtn').addEventListener('click', async () => {
     try {
@@ -300,21 +409,6 @@
   });
 
   // Remote Control
-  function renderRemoteChips(running) {
-    const box = $('remoteAccountChips');
-    if (!running.length) { box.innerHTML = '<span class="muted">No running Roblox instance</span>'; return; }
-    box.innerHTML = running.map((a) => `
-      <button class="chip-btn ${state.remoteTarget === a.accountId ? 'active' : ''}" data-remote-id="${a.accountId}">
-        <span class="chip-dot"></span><span>${escapeHtml(a.alias || a.username)}</span>
-      </button>
-    `).join('');
-  }
-
-  $('remoteAccountChips').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-remote-id]');
-    if (btn) selectRemoteAccount(btn.dataset.remoteId);
-  });
-
   function updateRemoteExecutorCapability(accounts) {
     const acc = (accounts || []).find((a) => a.accountId === state.remoteTarget);
     const luaInput = $('remoteQuickLuaInput');
@@ -331,6 +425,21 @@
       luaBtn.style.opacity = disabled ? '0.4' : '';
     }
   }
+
+  function renderRemoteChips(running) {
+    const box = $('remoteAccountChips');
+    if (!running.length) { box.innerHTML = '<span class="muted">No running Roblox instance</span>'; return; }
+    box.innerHTML = running.map((a) => `
+      <button class="chip-btn ${state.remoteTarget === a.accountId ? 'active' : ''}" data-remote-id="${a.accountId}">
+        <span class="chip-dot"></span><span>${escapeHtml(a.alias || a.username)}</span>
+      </button>
+    `).join('');
+  }
+
+  $('remoteAccountChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-remote-id]');
+    if (btn) selectRemoteAccount(btn.dataset.remoteId);
+  });
 
   function selectRemoteAccount(accountId) {
     releaseAllKeys();
@@ -432,13 +541,9 @@
     if (!state.remoteTarget) return;
     try { vp.setPointerCapture(e.pointerId); } catch {}
     pointerState = {
-      id: e.pointerId,
-      isTouch: e.pointerType === 'touch',
-      button: e.button,
-      startX: e.clientX, startY: e.clientY,
-      lastX: e.clientX, lastY: e.clientY,
-      moved: false,
-      dragButtonDown: null
+      id: e.pointerId, isTouch: e.pointerType === 'touch', button: e.button,
+      startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
+      moved: false, dragButtonDown: null
     };
   });
 
@@ -671,6 +776,8 @@
     const launch = e.target.closest('[data-launch-place]');
     if (pick) {
       $('launchPlaceInput').value = pick.dataset.pickPlace;
+      $('targetDrawer').classList.remove('hidden');
+      $('toggleTargetBarBtn').textContent = 'Target Place / Server ▴';
       switchTab('accounts');
       toast(`Set target Place ID ${pick.dataset.pickPlace}`);
     } else if (launch) {

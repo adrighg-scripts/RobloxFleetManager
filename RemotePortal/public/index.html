@@ -51,10 +51,10 @@
       </div>
 
       <nav class="nav-list">
-        <button class="nav-item active" data-tab="accounts"><span class="nav-dot"></span><span>Accounts &amp; Launch</span></button>
+        <button class="nav-item active" data-tab="accounts"><span class="nav-dot"></span><span>Accounts</span></button>
         <button class="nav-item" data-tab="remote"><span class="nav-dot"></span><span>Remote Control</span></button>
-        <button class="nav-item" data-tab="scripts"><span class="nav-dot"></span><span>Scripts &amp; Executor</span></button>
-        <button class="nav-item" data-tab="games"><span class="nav-dot"></span><span>Games Search</span></button>
+        <button class="nav-item" data-tab="scripts"><span class="nav-dot"></span><span>Scripts</span></button>
+        <button class="nav-item" data-tab="games"><span class="nav-dot"></span><span>Games</span></button>
         <button class="nav-item" data-tab="logs"><span class="nav-dot"></span><span>Logs &amp; Security</span></button>
       </nav>
 
@@ -87,26 +87,31 @@
 
       <!-- TAB 1: ACCOUNTS -->
       <section id="tab-accounts" class="tab-panel active">
-        <div class="section-head">
-          <div>
-            <h2>Accounts &amp; Fleet Control</h2>
-            <p class="muted" id="fleetSummaryLine">Loading live status...</p>
+        <div class="overview-bar glass">
+          <div class="overview-left">
+            <h2>Accounts</h2>
+            <div class="kpi-inline">
+              <span class="kpi-chip">Active: <strong id="kpiRunning">0</strong></span>
+              <span class="kpi-chip">Bridge: <strong id="kpiBridge">0</strong></span>
+              <span class="kpi-chip">RAM: <strong id="kpiRam">0 MB</strong></span>
+              <span class="kpi-chip">WEAO: <strong id="kpiWeao">--</strong></span>
+            </div>
+            <p class="muted hidden" id="fleetSummaryLine"></p>
           </div>
           <div class="head-actions">
-            <button id="launchAllBtn" class="btn btn-primary">Launch All</button>
-            <button id="stopAllBtn" class="btn btn-danger">Stop All</button>
+            <button id="toggleTargetBarBtn" class="btn btn-secondary btn-sm">Target Place / Server ▾</button>
+            <button id="launchAllBtn" class="btn btn-primary btn-sm">Launch All</button>
+            <button id="stopAllBtn" class="btn btn-danger btn-sm">Stop All</button>
           </div>
         </div>
 
-        <div class="card glass target-bar">
+        <div id="targetDrawer" class="card glass target-bar hidden">
           <div class="target-grid">
             <div class="field-group">
               <label class="field-label">Target Place ID / Preset</label>
               <div class="input-combo">
-                <input id="launchPlaceInput" type="text" class="input" placeholder="Default Place ID or leave empty..." />
-                <select id="savedPlacesSelect" class="input select-sm">
-                  <option value="">Saved Places...</option>
-                </select>
+                <input id="launchPlaceInput" type="text" class="input" placeholder="Default Place ID..." />
+                <select id="savedPlacesSelect" class="input select-sm"><option value="">Presets...</option></select>
               </div>
             </div>
             <div class="field-group">
@@ -114,25 +119,28 @@
               <input id="launchJobInput" type="text" class="input" placeholder="Optional Job ID..." />
             </div>
             <div class="field-group">
-              <label class="field-label">Group</label>
+              <label class="field-label">Launch Group</label>
               <div class="input-combo">
-                <select id="groupFilterSelect" class="input">
-                  <option value="all">All Groups</option>
-                </select>
-                <button id="launchGroupBtn" class="btn btn-secondary">Launch Group</button>
+                <select id="groupFilterSelect" class="input"><option value="all">All Groups</option></select>
+                <button id="launchGroupBtn" class="btn btn-secondary btn-sm">Launch</button>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="kpi-strip">
-          <div class="kpi glass"><span class="kpi-lbl">Running</span><strong id="kpiRunning">0</strong></div>
-          <div class="kpi glass"><span class="kpi-lbl">Bridge Ready</span><strong id="kpiBridge">0</strong></div>
-          <div class="kpi glass"><span class="kpi-lbl">Fleet RAM</span><strong id="kpiRam">0 MB</strong></div>
-          <div class="kpi glass"><span class="kpi-lbl">WEAO Version</span><strong id="kpiWeao">--</strong></div>
+        <div class="filter-bar">
+          <div class="seg-tabs" id="accStatusTabs">
+            <button class="seg-btn active" data-filter="all">All</button>
+            <button class="seg-btn" data-filter="running">Running</button>
+            <button class="seg-btn" data-filter="offline">Offline</button>
+          </div>
+          <div class="filter-right">
+            <input id="accSearchInput" type="search" class="input search-sm" placeholder="Search account or group..." />
+            <button id="viewModeBtn" class="btn btn-secondary btn-sm" title="Switch between compact list and cards">View: List</button>
+          </div>
         </div>
 
-        <div id="accountsGrid" class="accounts-grid"></div>
+        <div id="accountsGrid" class="accounts-sections"></div>
       </section>
 
       <!-- TAB 2: REMOTE CONTROL -->
@@ -187,7 +195,7 @@
           <div class="remote-quickbar">
             <form id="remoteChatForm" class="quick-form">
               <input id="remoteChatInput" type="text" class="input" placeholder="Send Roblox chat message..." />
-              <button type="submit" class="btn btn-secondary btn-sm">Send Chat</button>
+              <button type="submit" class="btn btn-secondary btn-sm">Chat</button>
             </form>
             <form id="remoteQuickLuaForm" class="quick-form">
               <input id="remoteQuickLuaInput" type="text" class="input mono-input" placeholder='Quick Lua e.g. print("hi")' />
@@ -199,14 +207,14 @@
 
       <!-- TAB 3: SCRIPTS -->
       <section id="tab-scripts" class="tab-panel">
-        <div class="section-head">
+        <div class="overview-bar glass">
           <div>
-            <h2>Executor Studio &amp; Scripts</h2>
+            <h2>Scripts &amp; Executor</h2>
             <p class="muted" id="executorInfoLabel">Waiting for executor...</p>
           </div>
           <div class="head-actions">
-            <select id="execTargetSelect" class="input"><option value="all">All Allowed Accounts</option></select>
-            <button id="executeScriptBtn" class="btn btn-primary">Execute</button>
+            <select id="execTargetSelect" class="input select-sm"><option value="all">All Allowed Accounts</option></select>
+            <button id="executeScriptBtn" class="btn btn-primary btn-sm">Execute</button>
           </div>
         </div>
 
@@ -235,7 +243,7 @@
 
       <!-- TAB 4: GAMES -->
       <section id="tab-games" class="tab-panel">
-        <div class="section-head">
+        <div class="overview-bar glass">
           <div>
             <h2>Games Search</h2>
             <p class="muted">Search Roblox games and launch accounts straight in.</p>
@@ -244,7 +252,7 @@
         <div class="card glass search-card">
           <form id="gameSearchForm" class="search-form">
             <input id="gameSearchInput" type="text" class="input" placeholder="Search game title..." />
-            <button type="submit" class="btn btn-primary">Search</button>
+            <button type="submit" class="btn btn-primary btn-sm">Search</button>
           </form>
         </div>
         <div id="gamesResultsGrid" class="games-grid"></div>
@@ -252,7 +260,7 @@
 
       <!-- TAB 5: LOGS & SECURITY -->
       <section id="tab-logs" class="tab-panel">
-        <div class="section-head">
+        <div class="overview-bar glass">
           <div>
             <h2>Logs, Mobile App &amp; Security</h2>
             <p class="muted">Install as a mobile PWA or update your portal password.</p>
