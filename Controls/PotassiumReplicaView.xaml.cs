@@ -180,7 +180,7 @@ public partial class PotassiumReplicaView : UserControl
         RemoveCustomExecBtn.IsEnabled = hasActive && (active!.IsCustom || (_app?.ConfigStore.Config.ExecutorProfiles.Count ?? 0) > 1);
     }
 
-    private sealed record ExecTargetEntry(string? AccountId, int Pid, string DisplayText)
+    private sealed record ExecTargetEntry(string? AccountId, int Pid, string DisplayText, bool IsAllowed = true)
     {
         public override string ToString() => DisplayText;
     }
@@ -194,9 +194,11 @@ public partial class PotassiumReplicaView : UserControl
             RevealExecTargetBtn.Visibility = cfg.HideUsernames ? Visibility.Visible : Visibility.Collapsed;
 
         int prevPid = (ExecTargetCombo.SelectedItem as ExecTargetEntry)?.Pid ?? 0;
-        var items = new List<ExecTargetEntry> { new(null, 0, "All Executor-Allowed Running") };
+        var items = new List<ExecTargetEntry> { new(null, 0, "All Executor-Allowed Running", IsAllowed: true) };
         foreach (var inst in _app.InstanceManager.Instances.Where(i => i.Pid > 0 && !i.IsCleanIsolated))
-            items.Add(new ExecTargetEntry(inst.AccountId, inst.Pid, $"{inst.VisibleAccountName} (PID {inst.Pid})"));
+            items.Add(new ExecTargetEntry(inst.AccountId, inst.Pid, $"{inst.VisibleAccountName} (PID {inst.Pid})", IsAllowed: true));
+        foreach (var inst in _app.InstanceManager.Instances.Where(i => i.Pid > 0 && i.IsCleanIsolated))
+            items.Add(new ExecTargetEntry(inst.AccountId, inst.Pid, $"{inst.VisibleAccountName} [CLEAN - No Exec]", IsAllowed: false));
 
         bool changed = ExecTargetCombo.ItemsSource is not List<ExecTargetEntry> existing ||
                        existing.Count != items.Count ||
@@ -204,7 +206,7 @@ public partial class PotassiumReplicaView : UserControl
         if (changed)
         {
             ExecTargetCombo.ItemsSource = items;
-            var match = items.FirstOrDefault(x => x.Pid == prevPid);
+            var match = items.FirstOrDefault(x => x.Pid == prevPid && x.IsAllowed);
             ExecTargetCombo.SelectedItem = match ?? items[0];
         }
 
@@ -214,7 +216,22 @@ public partial class PotassiumReplicaView : UserControl
 
         int connectedCount = _app.InstanceManager.Instances.Count(i => i.Pid > 0 && i.ExecutorConnected && !i.IsCleanIsolated);
         int runningAllowed = _app.InstanceManager.Instances.Count(i => i.Pid > 0 && !i.IsCleanIsolated);
+        int runningClean = _app.InstanceManager.Instances.Count(i => i.Pid > 0 && i.IsCleanIsolated);
         bool execRunning = !string.IsNullOrWhiteSpace(procName) && Process.GetProcessesByName(procName).Length > 0;
+
+        bool canExecuteAny = active != null && runningAllowed > 0 &&
+            (ExecTargetCombo.SelectedItem is not ExecTargetEntry selEntry || selEntry.IsAllowed);
+        ExecuteTabBtn.IsEnabled = canExecuteAny;
+        ExecuteTabBtn.ToolTip = active == null
+            ? "No executor configured"
+            : (runningAllowed == 0
+                ? (runningClean > 0 ? "Disabled: running accounts are CLEAN / NO EXEC" : "Launch an Executor-Allowed account first")
+                : "Execute current Luau script (Ctrl+Enter / F5)");
+
+        AttachBtn.IsEnabled = active == null || runningAllowed > 0 || runningClean == 0;
+        AttachBtn.ToolTip = (!AttachBtn.IsEnabled)
+            ? "Disabled: only CLEAN / NO EXEC accounts are currently running"
+            : "Deploy bridge & launch/attach active executor";
 
         if (active == null)
         {
@@ -524,6 +541,24 @@ public partial class PotassiumReplicaView : UserControl
                 SwitchToTab(_tabs[Math.Max(0, idx - 1)]);
             else
                 RenderTabs();
+        }
+    }
+
+    private void ExecTargetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ExecTargetCombo.SelectedItem is ExecTargetEntry entry && !entry.IsAllowed)
+            ExecTargetCombo.SelectedIndex = 0;
+        RefreshStatusAndTargets();
+    }
+
+    private void ScriptItemContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (_app == null || sender is not ContextMenu cm) return;
+        bool canExec = ActiveProfile != null && _app.InstanceManager.Instances.Any(i => i.Pid > 0 && !i.IsCleanIsolated);
+        foreach (var item in cm.Items.OfType<MenuItem>())
+        {
+            if (item.Tag as string == "exec")
+                item.IsEnabled = canExec;
         }
     }
 

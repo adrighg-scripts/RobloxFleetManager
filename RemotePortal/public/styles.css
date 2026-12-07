@@ -91,6 +91,7 @@ html, body {
   white-space: nowrap;
 }
 .btn:active { transform: scale(0.97); }
+.btn:disabled, .input:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
 .btn-lg { padding: 12px 18px; width: 100%; font-size: 0.96rem; }
 .btn-sm { padding: 7px 12px; font-size: 0.82rem; border-radius: 10px; }
 .btn-xs { padding: 5px 10px; font-size: 0.76rem; border-radius: 8px; }

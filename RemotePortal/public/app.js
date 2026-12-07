@@ -176,9 +176,15 @@
 
       const execSel = $('execTargetSelect');
       const prevExec = execSel.value || 'all';
+      const allowedRunning = running.filter((a) => !a.isClean);
+      const cleanRunning = running.filter((a) => a.isClean);
       execSel.innerHTML = '<option value="all">All Allowed Accounts</option>' +
-        running.filter((a) => !a.isClean).map((a) => `<option value="${a.accountId}">${escapeHtml(a.username)} (${escapeHtml(a.statusDetail || '')})</option>`).join('');
-      if ([...execSel.options].some((o) => o.value === prevExec)) execSel.value = prevExec;
+        allowedRunning.map((a) => `<option value="${a.accountId}">${escapeHtml(a.username)} (${escapeHtml(a.statusDetail || '')})</option>`).join('') +
+        cleanRunning.map((a) => `<option value="${a.accountId}" disabled>${escapeHtml(a.username)} [CLEAN - Executor disabled]</option>`).join('');
+      if ([...execSel.options].some((o) => o.value === prevExec && !o.disabled)) execSel.value = prevExec;
+      $('executeScriptBtn').disabled = allowedRunning.length === 0;
+      $('executeScriptBtn').title = allowedRunning.length === 0 ? 'No Executor-Allowed account is running' : '';
+      updateRemoteExecutorCapability(accounts);
 
       if (ov.accountsData?.activeExecutor) {
         $('executorInfoLabel').textContent = `Active Executor: ${ov.accountsData.activeExecutor.Name || ov.accountsData.activeExecutor.name || 'Executor'}`;
@@ -309,10 +315,29 @@
     if (btn) selectRemoteAccount(btn.dataset.remoteId);
   });
 
+  function updateRemoteExecutorCapability(accounts) {
+    const acc = (accounts || []).find((a) => a.accountId === state.remoteTarget);
+    const luaInput = $('remoteQuickLuaInput');
+    const luaBtn = $('remoteQuickLuaForm')?.querySelector('button[type="submit"]');
+    const disabled = !acc || !!acc.isClean;
+    if (luaInput) {
+      luaInput.disabled = disabled;
+      luaInput.placeholder = acc?.isClean
+        ? 'Disabled (CLEAN / NO EXEC account)'
+        : 'Quick Lua e.g. print("hi")';
+    }
+    if (luaBtn) {
+      luaBtn.disabled = disabled;
+      luaBtn.style.opacity = disabled ? '0.4' : '';
+    }
+  }
+
   function selectRemoteAccount(accountId) {
     releaseAllKeys();
     state.remoteTarget = accountId;
-    renderRemoteChips((state.overview?.accountsData?.accounts || []).filter((a) => a.pid > 0));
+    const accounts = state.overview?.accountsData?.accounts || [];
+    renderRemoteChips(accounts.filter((a) => a.pid > 0));
+    updateRemoteExecutorCapability(accounts);
     $('remotePlaceholder').classList.add('hidden');
     if (state.activeTab === 'remote') startStream();
   }

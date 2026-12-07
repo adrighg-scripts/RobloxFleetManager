@@ -69,6 +69,9 @@ public sealed class InstanceManager : IDisposable
     private DateTime _lastLaunchUtc = DateTime.MinValue;
     private DateTime _lastTrimUtc = DateTime.MinValue;
     private readonly CancellationTokenSource _cts = new();
+    private readonly string _sessionFilePath = Path.Combine(ConfigStore.AppDataDir, "active-session.json");
+    private readonly object _sessionLock = new();
+    public HashSet<string> PreviousSessionDesiredAccountIds { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public ObservableCollection<InstanceState> Instances { get; } = new();
     public ObservableCollection<ConsoleLogEntry> ConsoleLogs { get; } = new();
@@ -99,9 +102,54 @@ public sealed class InstanceManager : IDisposable
 
         StartExternalMutexHolder();
 
+        LoadPreviousSessionSnapshot();
         SyncAccountsToInstances();
         AdoptExternalProcesses();
+        SaveActiveSessionSnapshot();
         Task.Run(TelemetryLoopAsync);
+    }
+
+    private void LoadPreviousSessionSnapshot()
+    {
+        try
+        {
+            if (!File.Exists(_sessionFilePath)) return;
+            var ids = System.Text.Json.JsonSerializer.Deserialize<List<string>>(File.ReadAllText(_sessionFilePath));
+            if (ids != null)
+                PreviousSessionDesiredAccountIds = new HashSet<string>(ids.Where(s => !string.IsNullOrWhiteSpace(s)), StringComparer.OrdinalIgnoreCase);
+        }
+        catch { }
+    }
+
+    public void SaveActiveSessionSnapshot()
+    {
+        lock (_sessionLock)
+        {
+            try
+            {
+                var ids = Instances
+                    .Where(i => i.DesiredRunning && i.AutoRestart)
+                    .Select(i => i.AccountId)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                File.WriteAllText(_sessionFilePath, System.Text.Json.JsonSerializer.Serialize(ids));
+            }
+            catch { }
+        }
+    }
+
+    public void ClearActiveSessionSnapshot()
+    {
+        lock (_sessionLock)
+        {
+            try
+            {
+                PreviousSessionDesiredAccountIds.Clear();
+                if (File.Exists(_sessionFilePath))
+                    File.Delete(_sessionFilePath);
+            }
+            catch { }
+        }
     }
 
     private void StartExternalMutexHolder()
@@ -150,6 +198,7 @@ public sealed class InstanceManager : IDisposable
         }
         if (unmuteMap.Count > 0)
             Win32Interop.SyncProcessAudioMutes(unmuteMap);
+        SaveActiveSessionSnapshot();
     }
 
     private void NotifyReLoginRequired(InstanceState inst, string reason)
@@ -341,7 +390,11 @@ public sealed class InstanceManager : IDisposable
         var inst = FindByAccountId(accountId);
         if (acc == null || inst == null) return false;
 
-        if (markDesired) inst.DesiredRunning = acc.AutoRestart && !IsAccountAlwaysNormal(acc);
+        if (markDesired)
+        {
+            inst.DesiredRunning = acc.AutoRestart && !IsAccountAlwaysNormal(acc);
+            SaveActiveSessionSnapshot();
+        }
 
         if (!acc.IsCleanIsolated)
         {
@@ -756,7 +809,11 @@ public sealed class InstanceManager : IDisposable
         var inst = FindByAccountId(accountId);
         if (inst == null) return;
 
-        if (clearDesired) inst.DesiredRunning = false;
+        if (clearDesired)
+        {
+            inst.DesiredRunning = false;
+            SaveActiveSessionSnapshot();
+        }
         if (FocusedAccountId == accountId) FocusInstance(null);
 
         if (inst.Pid > 0)
@@ -1255,10 +1312,11 @@ public sealed class InstanceManager : IDisposable
                         {
                             int exitCode = -1;
                             try { exitCode = p.ExitCode; } catch { }
-                            if (exitCode == 0 && string.IsNullOrEmpty(inst.LastErrorCode) && inst.IsInGameReported)
+                            if (exitCode == 0 && string.IsNullOrEmpty(inst.LastErrorCode) && inst.IsInGameReported && (inst.IsNormalWindow || inst.IsFocused))
                             {
-                                // Clean manual window close (Alt+F4 / X / Leave): do NOT auto-rejoin!
+                                // Clean manual window close (Alt+F4 / X on visible window): do NOT auto-rejoin!
                                 inst.DesiredRunning = false;
+                                SaveActiveSessionSnapshot();
                                 ResetStoppedState(inst, "Closed manually");
                             }
                             else

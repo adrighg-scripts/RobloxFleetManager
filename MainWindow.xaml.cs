@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         InstancesGrid.SelectionChanged += (_, _) => SyncRightPanelFromSelection();
         TelemetryGrid.ItemsSource = _app.InstanceManager.Instances;
         AttachMarqueeSelection(TelemetryGrid, TelemetrySelectionOverlay, TelemetrySelectionMarquee);
+        TelemetryGrid.SelectionChanged += (_, _) => SyncSelectionActionStates();
         VersionsGrid.ItemsSource = _app.WeaoService.KnownVersions;
         WatchdogLogList.ItemsSource = _app.InstanceManager.WatchdogEvents;
 
@@ -123,6 +124,7 @@ public partial class MainWindow : Window
                 }
                 if (choice == MessageBoxResult.Yes)
                 {
+                    _app.InstanceManager.ClearActiveSessionSnapshot();
                     foreach (var inst in _app.InstanceManager.Instances.Where(i => i.Pid > 0).ToList())
                         _app.InstanceManager.KillInstance(inst.AccountId, clearDesired: true, reason: "App closed");
                     foreach (var rb in Process.GetProcessesByName("RobloxPlayerBeta"))
@@ -167,8 +169,11 @@ public partial class MainWindow : Window
     private async Task AutoStartEnabledAccountsAsync()
     {
         var cfg = _app.ConfigStore.Config;
+        var prevSessionIds = _app.InstanceManager.PreviousSessionDesiredAccountIds;
         foreach (var acc in cfg.Accounts.Where(a => a.Enabled &&
-            (a.AutoStartOnLaunch || cfg.AutoLaunchGroups.Contains(a.GroupName ?? "Default", StringComparer.OrdinalIgnoreCase)))
+            (a.AutoStartOnLaunch ||
+             cfg.AutoLaunchGroups.Contains(a.GroupName ?? "Default", StringComparer.OrdinalIgnoreCase) ||
+             (a.AutoRestart && prevSessionIds.Contains(a.Id))))
             .OrderBy(a => a.IsCleanIsolated)
             .ToList())
         {
@@ -440,6 +445,7 @@ public partial class MainWindow : Window
         }
         UpdateFocusBannerText();
         UpdateExecutorWaitingBanner();
+        SyncSelectionActionStates();
     }
 
     private void UpdateExecutorWaitingBanner()
@@ -1675,11 +1681,37 @@ public partial class MainWindow : Window
                 PlaceTitleLbl.Text = "Mixed Games (Per-Account)";
             else
                 _ = UpdatePlaceTitleAsync(displayPlace);
+            SyncSelectionActionStates();
         }
         finally
         {
             _isSyncingRightPanel = false;
         }
+    }
+
+    private void SyncSelectionActionStates()
+    {
+        if (_isInitializingUi || _app == null) return;
+
+        var dashSel = GetSelectedFleetInstances();
+        bool hasDashSel = dashSel.Count > 0;
+        bool hasDashRunning = dashSel.Any(i => i.Pid > 0);
+        if (EditAcctBtn != null) EditAcctBtn.IsEnabled = dashSel.Count == 1;
+        if (ToggleExecBtn != null) ToggleExecBtn.IsEnabled = hasDashSel;
+        if (StartNormalSelBtn != null) StartNormalSelBtn.IsEnabled = hasDashSel;
+        if (RemoveAcctBtn != null) RemoveAcctBtn.IsEnabled = hasDashSel;
+        if (OpenBrowserSelBtn != null) OpenBrowserSelBtn.IsEnabled = dashSel.Count == 1;
+        if (SetAliasBtn != null) SetAliasBtn.IsEnabled = hasDashSel;
+        if (SetDescBtn != null) SetDescBtn.IsEnabled = hasDashSel;
+        if (StopSelBtn != null) StopSelBtn.IsEnabled = hasDashRunning;
+
+        var telSel = TelemetryGrid?.SelectedItems.Cast<InstanceState>().ToList() ?? new List<InstanceState>();
+        bool hasTelSel = telSel.Count > 0;
+        bool hasTelRunning = telSel.Any(i => i.Pid > 0);
+        if (StartSelTelBtn != null) StartSelTelBtn.IsEnabled = hasTelSel;
+        if (RestartSelTelBtn != null) RestartSelTelBtn.IsEnabled = hasTelRunning;
+        if (StopSelTelBtn != null) StopSelTelBtn.IsEnabled = hasTelRunning;
+        if (ToggleAutoRestartTelBtn != null) ToggleAutoRestartTelBtn.IsEnabled = hasTelSel;
     }
 
     private void ApplyRightPanelPlaceToScope(long placeId, string jobId, bool updatePlace, bool updateJob)

@@ -506,11 +506,11 @@
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Button Content="Focus" Style="{StaticResource FocusToggleBtnStyle}" Margin="0,0,4,0" Click="RowFocus_Click"/>
+                                                        <Button Content="Focus" Style="{StaticResource FocusToggleBtnStyle}" Margin="0,0,4,0" IsEnabled="{Binding IsRunning}" Click="RowFocus_Click"/>
                                                         <Button Content="{Binding NormalButtonText}" Style="{StaticResource NormalToggleBtnStyle}" Margin="0,0,4,0"
-                                                                Click="RowToggleNormalWindow_Click"
+                                                                IsEnabled="{Binding IsRunning}" Click="RowToggleNormalWindow_Click"
                                                                 ToolTip="Use running window normally on desktop (or Embed back)"/>
-                                                        <Button Content="Stop" Style="{StaticResource StopActionBtnStyle}" Click="RowStop_Click"/>
+                                                        <Button Content="Stop" Style="{StaticResource StopActionBtnStyle}" IsEnabled="{Binding IsRunning}" Click="RowStop_Click"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
@@ -528,17 +528,17 @@
                                 <WrapPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                                     <Button Content="Add (Browser)" Style="{StaticResource PrimaryBtn}" Padding="9,5" Margin="0,0,5,0" Click="AddAccountBrowser_Click"/>
                                     <Button Content="+ Cookie" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="AddAccount_Click"/>
-                                    <Button Content="Edit" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="EditFleetAccount_Click"/>
-                                    <Button Content="Toggle Exec" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="ToggleExecutorSelected_Click"
+                                    <Button x:Name="EditAcctBtn" Content="Edit" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="EditFleetAccount_Click"/>
+                                    <Button x:Name="ToggleExecBtn" Content="Toggle Exec" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="ToggleExecutorSelected_Click"
                                             ToolTip="Toggle Executor Allowed / CLEAN (No Exec) for all selected accounts"/>
-                                    <Button Content="Start Normal" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="CtxToggleAlwaysNormal_Click"
+                                    <Button x:Name="StartNormalSelBtn" Content="Start Normal" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,5,0" Click="CtxToggleAlwaysNormal_Click"
                                             ToolTip="Toggle selected accounts: always launch as normal window (not embedded) vs Embedded"/>
-                                    <Button Content="Remove" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,8,0" Click="RemoveSelectedFleet_Click"/>
+                                    <Button x:Name="RemoveAcctBtn" Content="Remove" Style="{StaticResource SecondaryBtn}" Padding="8,5" Margin="0,0,8,0" Click="RemoveSelectedFleet_Click"/>
                                     <CheckBox x:Name="HideUsernamesChk" Content="Censor Names" VerticalAlignment="Center"
                                               ToolTip="Censor all account names everywhere — click any name to reveal it"
                                               Checked="HideUsernames_Changed" Unchecked="HideUsernames_Changed"/>
                                 </WrapPanel>
-                                <Button Content="Open Browser" Style="{StaticResource SecondaryBtn}" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OpenSelectedBrowser_Click"/>
+                                <Button x:Name="OpenBrowserSelBtn" Content="Open Browser" Style="{StaticResource SecondaryBtn}" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OpenSelectedBrowser_Click"/>
                             </DockPanel>
                         </Grid>
                     </Border>
@@ -603,8 +603,8 @@
                                         <ColumnDefinition Width="8"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Button Grid.Column="0" Content="Set Alias" Style="{StaticResource SecondaryBtn}" Click="SetAlias_Click"/>
-                                    <Button Grid.Column="2" Content="Set Description" Style="{StaticResource SecondaryBtn}" Click="SetDescription_Click"/>
+                                    <Button x:Name="SetAliasBtn" Grid.Column="0" Content="Set Alias" Style="{StaticResource SecondaryBtn}" Click="SetAlias_Click"/>
+                                    <Button x:Name="SetDescBtn" Grid.Column="2" Content="Set Description" Style="{StaticResource SecondaryBtn}" Click="SetDescription_Click"/>
                                 </Grid>
 
                                 <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,0,0,14"/>
@@ -616,7 +616,7 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <Button Grid.Column="0" Content="Open Viewports" Style="{StaticResource SecondaryBtn}" Click="OpenViewportsPage_Click"/>
-                                    <Button Grid.Column="2" Content="Stop Selected" Style="{StaticResource SecondaryBtn}" Click="StopSelectedFleet_Click"/>
+                                    <Button x:Name="StopSelBtn" Grid.Column="2" Content="Stop Selected" Style="{StaticResource SecondaryBtn}" Click="StopSelectedFleet_Click"/>
                                 </Grid>
                             </StackPanel>
                         </ScrollViewer>
@@ -691,13 +691,13 @@
                             <DockPanel Margin="2,0,2,10">
                                 <TextBlock Text="DETAILED TELEMETRY, WATCHDOG &amp; PROCESS CONTROLS (Drag, Ctrl, Shift)" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="▶ Start Sel" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusSuccess}" BorderBrush="#246B4C" Background="#143829" Margin="0,0,6,0"
+                                    <Button x:Name="StartSelTelBtn" Content="▶ Start Sel" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusSuccess}" BorderBrush="#246B4C" Background="#143829" Margin="0,0,6,0"
                                             ToolTip="Launch selected accounts" Click="StartSelectedTelemetry_Click"/>
-                                    <Button Content="↻ Restart Sel" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"
+                                    <Button x:Name="RestartSelTelBtn" Content="↻ Restart Sel" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"
                                             ToolTip="Restart selected running instances" Click="RestartSelectedTelemetry_Click"/>
-                                    <Button Content="■ Stop Sel" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusDanger}" BorderBrush="#6B252C" Background="#341519" Margin="0,0,6,0"
+                                    <Button x:Name="StopSelTelBtn" Content="■ Stop Sel" Style="{StaticResource SecondaryBtn}" Foreground="{DynamicResource StatusDanger}" BorderBrush="#6B252C" Background="#341519" Margin="0,0,6,0"
                                             ToolTip="Stop selected running instances" Click="StopSelectedTelemetry_Click"/>
-                                    <Button Content="🔁 Auto-Restart (Sel)" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"
+                                    <Button x:Name="ToggleAutoRestartTelBtn" Content="🔁 Auto-Restart (Sel)" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"
                                             ToolTip="Toggle Watchdog Auto-Restart ON / OFF for selected accounts" Click="ToggleAutoRestartTelemetry_Click"/>
                                     <Button Content="Start All Enabled" Style="{StaticResource PrimaryBtn}" Click="StartAll_Click"/>
                                 </StackPanel>
@@ -776,10 +776,10 @@
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Button Content="Focus" Style="{StaticResource FocusToggleBtnStyle}" Margin="0,0,4,0" Click="RowFocus_Click"/>
-                                                    <Button Content="{Binding NormalButtonText}" Style="{StaticResource NormalToggleBtnStyle}" Margin="0,0,4,0" Click="RowToggleNormalWindow_Click"/>
-                                                    <Button Content="Restart" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" Click="RowRestart_Click"/>
-                                                    <Button Content="Stop" Style="{StaticResource StopActionBtnStyle}" Click="RowStop_Click"/>
+                                                    <Button Content="Focus" Style="{StaticResource FocusToggleBtnStyle}" Margin="0,0,4,0" IsEnabled="{Binding IsRunning}" Click="RowFocus_Click"/>
+                                                    <Button Content="{Binding NormalButtonText}" Style="{StaticResource NormalToggleBtnStyle}" Margin="0,0,4,0" IsEnabled="{Binding IsRunning}" Click="RowToggleNormalWindow_Click"/>
+                                                    <Button Content="Restart" Style="{StaticResource SmallActionBtn}" Margin="0,0,4,0" IsEnabled="{Binding IsRunning}" Click="RowRestart_Click"/>
+                                                    <Button Content="Stop" Style="{StaticResource StopActionBtnStyle}" IsEnabled="{Binding IsRunning}" Click="RowStop_Click"/>
                                                 </StackPanel>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>

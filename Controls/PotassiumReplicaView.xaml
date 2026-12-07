@@ -74,9 +74,9 @@
                                                         Padding="14,4" Margin="0,1" Cursor="Hand" Background="Transparent" BorderThickness="0"
                                                         Foreground="{DynamicResource TextSecondary}">
                                                     <Button.ContextMenu>
-                                                        <ContextMenu>
+                                                        <ContextMenu Opened="ScriptItemContextMenu_Opened">
                                                             <MenuItem Header="Open in Tab" Click="MenuOpenFile_Click"/>
-                                                            <MenuItem Header="Execute Now" Click="MenuExecuteFile_Click"/>
+                                                            <MenuItem Header="Execute Now" Tag="exec" Click="MenuExecuteFile_Click"/>
                                                             <MenuItem Header="Copy to Auto Execute" Click="MenuCopyAutoexec_Click"/>
                                                             <Separator/>
                                                             <MenuItem Header="Delete File" Click="MenuDeleteFile_Click"/>
@@ -107,9 +107,9 @@
                                                         Padding="14,4" Margin="0,1" Cursor="Hand" Background="Transparent" BorderThickness="0"
                                                         Foreground="{DynamicResource TextSecondary}">
                                                     <Button.ContextMenu>
-                                                        <ContextMenu>
+                                                        <ContextMenu Opened="ScriptItemContextMenu_Opened">
                                                             <MenuItem Header="Open in Tab" Click="MenuOpenFile_Click"/>
-                                                            <MenuItem Header="Execute Now" Click="MenuExecuteFile_Click"/>
+                                                            <MenuItem Header="Execute Now" Tag="exec" Click="MenuExecuteFile_Click"/>
                                                             <MenuItem Header="Disable (Move to autoexec off)" Click="MenuToggleAutoexec_Click"/>
                                                             <Separator/>
                                                             <MenuItem Header="Delete File" Click="MenuDeleteFile_Click"/>
@@ -145,7 +145,13 @@
                                     Padding="7,2" Margin="0,0,6,0" Visibility="Collapsed" DockPanel.Dock="Left" Click="ExpandExplorer_Click"/>
 
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                                <ComboBox x:Name="ExecTargetCombo" Width="175" Height="26" FontSize="11" Margin="6,0,4,0"/>
+                                <ComboBox x:Name="ExecTargetCombo" Width="195" Height="26" FontSize="11" Margin="6,0,4,0" SelectionChanged="ExecTargetCombo_SelectionChanged">
+                                    <ComboBox.ItemContainerStyle>
+                                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                            <Setter Property="IsEnabled" Value="{Binding IsAllowed}"/>
+                                        </Style>
+                                    </ComboBox.ItemContainerStyle>
+                                </ComboBox>
                                 <Button x:Name="RevealExecTargetBtn" Content="👁" ToolTip="Click to reveal / hide selected account name"
                                         Style="{StaticResource SmallActionBtn}" Padding="6,2" Margin="0,0,6,0"
                                         Visibility="Collapsed" Click="RevealExecTarget_Click"/>
